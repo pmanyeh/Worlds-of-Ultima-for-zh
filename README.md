@@ -15,7 +15,7 @@
 
 ## 下載發布版本（Windows 與 macOS 同頁下載）
 
-請前往統一發布頁面 [**`v1.0.0-beta.1` Release**](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1) 依您的作業系統下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及免安裝獨立 Python 3.12 + Tk + Pillow，**完全不需另外安裝 Python 或 Homebrew 即可雙擊開啟圖形化啟動頁**）：
+請前往統一發布頁面 [**`v1.0.0-beta.1` Release**](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1) 依您的作業系統下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及免安裝獨立 Python 3.12 + Tk，**完全不需另外安裝 Python 或 Homebrew 即可雙擊開啟圖形化啟動頁**；Windows 版採用 python.org 官方 PSF 數位簽章二進位檔）：
 
 | 平台 | 下載檔名 | 根目錄啟動入口 |
 |---|---|---|

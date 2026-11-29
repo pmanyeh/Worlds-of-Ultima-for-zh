@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Fetch, verify, trim, and smoke-test a portable Python 3.12 + Tk runtime.
 
-Uses pinned, SHA-256-verified `astral-sh/python-build-standalone` archives so
-end-user release packages (Windows x64 and macOS arm64) can launch
-`tools/wou_launcher.py` out of the box without requiring system Python or
-Homebrew python-tk.
+Platform sources:
+- win64: Official python.org CPython 3.12.10 MSI components (`core`, `exe`,
+  `lib`, `tcltk`, `ucrt`) extracted via `msiexec /a` (no system install).
+  Every shipped `.exe`, `.dll`, and `.pyd` carries a valid Authenticode
+  signature from the Python Software Foundation / Microsoft, preventing
+  Windows Defender false positives caused by unsigned third-party builds.
+- macos-arm64: Pinned, SHA-256-verified `astral-sh/python-build-standalone`
+  CPython 3.12.16 archive (ad-hoc signed in CI alongside `dosbox-x`).
 """
 
 from __future__ import annotations
@@ -22,33 +26,29 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-PORTABLE_PYTHON_RELEASE = "20261124"
-PORTABLE_PYTHON_VERSION = "3.12.16"
+WIN_OFFICIAL_VERSION = "3.12.10"
+WIN_OFFICIAL_BASE_URL = f"https://www.python.org/ftp/python/{WIN_OFFICIAL_VERSION}/amd64"
+WIN_OFFICIAL_MSIS: tuple[tuple[str, str], ...] = (
+    ("core.msi", "0075fe3c252b2af487443a7fbf666c8055e2d111ce7a75de7df0a5d45efb8794"),
+    ("exe.msi", "64bef9bfc893cce8c697020fd4564a4e62c7f06e8f4b8ac3c5dfec37bdc56458"),
+    ("lib.msi", "699b862a3a0330114f8ddae9b92e394b4ee93341ba90e19710982cae62cd4079"),
+    ("tcltk.msi", "55c96ffad69b1c834aa52e11b9ce41637a178ba6ad6607e83956044834276e2a"),
+    ("ucrt.msi", "d5e66901416db2a5709bdfb9a7da7c511a68d490c0b6029e06b6b4091ced9616"),
+)
 
-ARCHIVES: dict[str, dict[str, str]] = {
-    "win64": {
-        "filename": f"cpython-{PORTABLE_PYTHON_VERSION}+{PORTABLE_PYTHON_RELEASE}-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-        "url": (
-            f"https://github.com/astral-sh/python-build-standalone/releases/download/"
-            f"{PORTABLE_PYTHON_RELEASE}/"
-            f"cpython-{PORTABLE_PYTHON_VERSION}%2B{PORTABLE_PYTHON_RELEASE}-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
-        ),
-        "sha256": "96694b50dcfde13d56e40346ddaa552a9cd650290e9b933cecf83c1d82226960",
-    },
-    "macos-arm64": {
-        "filename": f"cpython-{PORTABLE_PYTHON_VERSION}+{PORTABLE_PYTHON_RELEASE}-aarch64-apple-darwin-install_only_stripped.tar.gz",
-        "url": (
-            f"https://github.com/astral-sh/python-build-standalone/releases/download/"
-            f"{PORTABLE_PYTHON_RELEASE}/"
-            f"cpython-{PORTABLE_PYTHON_VERSION}%2B{PORTABLE_PYTHON_RELEASE}-aarch64-apple-darwin-install_only_stripped.tar.gz"
-        ),
-        "sha256": "9d6d9d0d85feda3f9cb4eb3e048f0fed21ed280feda087927eaa4fbc7124826f",
-    },
+MACOS_PBS_RELEASE = "20261124"
+MACOS_PBS_VERSION = "3.12.16"
+MACOS_PBS_ARCHIVE = {
+    "filename": f"cpython-{MACOS_PBS_VERSION}+{MACOS_PBS_RELEASE}-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "url": (
+        f"https://github.com/astral-sh/python-build-standalone/releases/download/"
+        f"{MACOS_PBS_RELEASE}/"
+        f"cpython-{MACOS_PBS_VERSION}%2B{MACOS_PBS_RELEASE}-aarch64-apple-darwin-install_only_stripped.tar.gz"
+    ),
+    "sha256": "9d6d9d0d85feda3f9cb4eb3e048f0fed21ed280feda087927eaa4fbc7124826f",
 }
 
-# Standard-library subpackages and files that are never needed by wou_launcher.py
-# or play_wou_zhtw.sh (kept conservative so tkinter, json, hashlib, pathlib,
-# subprocess, threading, webbrowser, urllib, ssl, and Pillow remain intact).
+# Standard-library subpackages and files never needed by wou_launcher.py or play_wou_zhtw.sh.
 TRIM_STDLIB_NAMES = (
     "test",
     "tests",
@@ -72,16 +72,34 @@ TRIM_STDLIB_NAMES = (
     "timeit.py",
 )
 
-LICENSE_SUMMARY = f"""Bundled Portable Python Runtime Notices
-=======================================
 
-This directory contains a trimmed, redistributable CPython {PORTABLE_PYTHON_VERSION} runtime
-sourced from astral-sh/python-build-standalone (release {PORTABLE_PYTHON_RELEASE}), bundled so
-the Worlds of Ultima Traditional Chinese Launcher runs out of the box without
-requiring a separate Python or Tcl/Tk installation.
+def _license_summary(platform: str) -> str:
+    if platform == "win64":
+        return f"""Bundled Portable Python Runtime Notices (Windows x64)
+=====================================================
+
+This directory contains a trimmed, redistributable CPython {WIN_OFFICIAL_VERSION} runtime
+extracted directly from official python.org Windows x64 installer components
+(signed by the Python Software Foundation), bundled so the Worlds of Ultima
+Traditional Chinese Launcher runs out of the box without requiring a separate
+Python installation.
 
 Upstream components & licenses:
-- Python {PORTABLE_PYTHON_VERSION}: Python Software Foundation License Version 2 (PSF-2.0)
+- Python {WIN_OFFICIAL_VERSION}: Python Software Foundation License Version 2 (PSF-2.0)
+  https://docs.python.org/3/license.html (also see LICENSE.txt in this directory)
+- Tcl/Tk: Tcl/Tk License (BSD-style)
+  https://www.tcl-lang.org/software/tcltk/license.html
+"""
+    return f"""Bundled Portable Python Runtime Notices (macOS arm64)
+=====================================================
+
+This directory contains a trimmed, redistributable CPython {MACOS_PBS_VERSION} runtime
+sourced from astral-sh/python-build-standalone (release {MACOS_PBS_RELEASE}), bundled so
+the Worlds of Ultima Traditional Chinese Launcher runs out of the box without
+requiring a separate Python or Homebrew python-tk installation.
+
+Upstream components & licenses:
+- Python {MACOS_PBS_VERSION}: Python Software Foundation License Version 2 (PSF-2.0)
   https://docs.python.org/3/license.html
 - python-build-standalone: MPL-2.0 / upstream component licenses
   https://github.com/astral-sh/python-build-standalone
@@ -100,39 +118,74 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest().lower()
 
 
-def download_verified(platform: str, cache_dir: Path) -> Path:
-    spec = ARCHIVES[platform]
+def download_verified_file(url: str, filename: str, expected_sha256: str, cache_dir: Path) -> Path:
     cache_dir.mkdir(parents=True, exist_ok=True)
-    archive_path = cache_dir / spec["filename"]
-    expected = spec["sha256"].lower()
+    archive_path = cache_dir / filename
+    expected = expected_sha256.lower()
 
     if archive_path.is_file():
         actual = sha256_file(archive_path)
         if actual == expected:
-            print(f"[CACHE] Verified {archive_path.name} ({actual[:12]}...)")
+            print(f"[CACHE] Verified {filename} ({actual[:12]}...)")
             return archive_path
-        print(f"[CACHE] SHA-256 mismatch for cached {archive_path.name}; re-downloading...")
+        print(f"[CACHE] SHA-256 mismatch for cached {filename}; re-downloading...")
         archive_path.unlink()
 
-    print(f"[DOWNLOAD] {spec['url']}")
-    tmp_path = archive_path.with_suffix(".part")
+    print(f"[DOWNLOAD] {url}")
+    tmp_path = archive_path.with_suffix(archive_path.suffix + ".part")
     if tmp_path.exists():
         tmp_path.unlink()
-    req = urllib.request.Request(spec["url"], headers={"User-Agent": "Worlds-of-Ultima-for-zh/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Worlds-of-Ultima-for-zh/1.0"})
     with urllib.request.urlopen(req, timeout=120) as resp, tmp_path.open("wb") as out:
         shutil.copyfileobj(resp, out, length=1024 * 1024)
     actual = sha256_file(tmp_path)
     if actual != expected:
         tmp_path.unlink(missing_ok=True)
-        raise RuntimeError(
-            f"SHA-256 mismatch for {spec['filename']}: expected {expected}, got {actual}"
-        )
+        raise RuntimeError(f"SHA-256 mismatch for {filename}: expected {expected}, got {actual}")
     tmp_path.replace(archive_path)
     print(f"[OK] Verified SHA-256: {actual}")
     return archive_path
 
 
-def extract_archive(archive_path: Path, output_dir: Path) -> None:
+def prepare_win64_official(output_dir: Path, cache_dir: Path) -> None:
+    if sys.platform != "win32":
+        raise RuntimeError("Preparing official python.org Windows MSI runtime requires Windows (msiexec).")
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    abs_out = output_dir.resolve()
+    win_cache = cache_dir / f"python-org-{WIN_OFFICIAL_VERSION}-amd64"
+
+    for msi_name, expected_sha in WIN_OFFICIAL_MSIS:
+        msi_path = download_verified_file(
+            f"{WIN_OFFICIAL_BASE_URL}/{msi_name}",
+            msi_name,
+            expected_sha,
+            win_cache,
+        )
+        print(f"[MSI] Extracting {msi_name} ...")
+        proc = subprocess.run(
+            ["msiexec", "/a", str(msi_path.resolve()), "/qn", f"TARGETDIR={abs_out}"],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"msiexec /a failed for {msi_name} (rc={proc.returncode}): {proc.stderr or proc.stdout}"
+            )
+    # Remove administrative-install MSI copies written into TARGETDIR root
+    for leftover_msi in output_dir.glob("*.msi"):
+        leftover_msi.unlink(missing_ok=True)
+
+
+def prepare_macos_pbs(output_dir: Path, cache_dir: Path) -> None:
+    archive_path = download_verified_file(
+        MACOS_PBS_ARCHIVE["url"],
+        MACOS_PBS_ARCHIVE["filename"],
+        MACOS_PBS_ARCHIVE["sha256"],
+        cache_dir,
+    )
     if output_dir.exists():
         shutil.rmtree(output_dir)
     stage_parent = output_dir.parent / f".{output_dir.name}.extract_tmp"
@@ -172,22 +225,45 @@ def is_native_platform(platform: str) -> bool:
 
 
 def install_pillow(output_dir: Path, platform: str) -> None:
-    py_exe = python_executable(output_dir, platform)
-    if not py_exe.is_file():
-        raise FileNotFoundError(f"Bundled python executable not found: {py_exe}")
+    if platform == "win64":
+        # Install wheel directly into site-packages without needing pip inside the MSI extract
+        target = output_dir / "Lib" / "site-packages"
+        target.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--no-cache-dir",
+            "--only-binary=:all:",
+            "--disable-pip-version-check",
+            "--python-version",
+            "3.12",
+            "--platform",
+            "win_amd64",
+            "--implementation",
+            "cp",
+            "--target",
+            str(target),
+            "pillow",
+        ]
+    else:
+        py_exe = python_executable(output_dir, platform)
+        if not py_exe.is_file():
+            raise FileNotFoundError(f"Bundled python executable not found: {py_exe}")
+        cmd = [
+            str(py_exe),
+            "-m",
+            "pip",
+            "install",
+            "--no-cache-dir",
+            "--only-binary=:all:",
+            "--disable-pip-version-check",
+            "pillow",
+        ]
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     env.pop("PYTHONHOME", None)
-    cmd = [
-        str(py_exe),
-        "-m",
-        "pip",
-        "install",
-        "--no-cache-dir",
-        "--only-binary=:all:",
-        "--disable-pip-version-check",
-        "pillow",
-    ]
     print(f"[PIP] Installing Pillow into {output_dir} ...")
     subprocess.run(cmd, env=env, check=True)
 
@@ -200,14 +276,21 @@ def _rm_path(p: Path) -> None:
 
 
 def trim_runtime(output_dir: Path, platform: str) -> None:
-    # Remove C headers, static libs, manpages, and docs not required at runtime
-    for rel in ("include", "libs", "share/man", "share/doc", "lib/pkgconfig"):
+    for rel in ("include", "libs", "share/man", "share/doc", "lib/pkgconfig", "Doc", "Tools"):
         _rm_path(output_dir / rel)
 
     if platform == "win64":
         stdlib = output_dir / "Lib"
         site_packages = stdlib / "site-packages"
         tcl_root = output_dir / "tcl"
+        # Remove unused, unsigned legacy Tcl/Tix build helpers so 100% of shipped
+        # Windows binaries carry valid PSF/Microsoft Authenticode signatures.
+        for p in list(output_dir.glob("*.msi")):
+            _rm_path(p)
+        for pat in ("**/tix*", "**/*nmakehlp.exe"):
+            for p in list(output_dir.glob(pat)):
+                _rm_path(p)
+        _rm_path(output_dir / "Scripts")
     else:
         stdlib = output_dir / "lib" / "python3.12"
         site_packages = stdlib / "site-packages"
@@ -216,7 +299,6 @@ def trim_runtime(output_dir: Path, platform: str) -> None:
             _rm_path(p)
         for p in stdlib.glob("config-3.12-*"):
             _rm_path(p)
-        # Remove unused CLI helpers under bin/ (keep python3 / python3.12)
         bin_dir = output_dir / "bin"
         if bin_dir.is_dir():
             for item in list(bin_dir.iterdir()):
@@ -227,7 +309,6 @@ def trim_runtime(output_dir: Path, platform: str) -> None:
         for name in TRIM_STDLIB_NAMES:
             _rm_path(stdlib / name)
 
-    # Remove pip/wheel/setuptools/packaging leftovers after optional Pillow install
     if site_packages.is_dir():
         for pat in (
             "pip",
@@ -243,24 +324,52 @@ def trim_runtime(output_dir: Path, platform: str) -> None:
             for match in list(site_packages.glob(pat)):
                 _rm_path(match)
 
-    # Remove Tk/Tcl demo folders (keep msgs/ and core scripts intact)
     if tcl_root.is_dir():
         for demo in list(tcl_root.glob("**/demos")):
             _rm_path(demo)
 
-    # Remove Windows Scripts/ (pip.exe etc.)
-    if platform == "win64":
-        _rm_path(output_dir / "Scripts")
-
-    # Strip caches, debug symbols, and static libraries
     for p in list(output_dir.rglob("__pycache__")):
         _rm_path(p)
     for ext in ("*.pyc", "*.pyo", "*.pdb", "*.lib"):
         for p in list(output_dir.rglob(ext)):
             _rm_path(p)
 
-    # Write bundled license notice
-    (output_dir / "THIRD_PARTY_LICENSES.txt").write_text(LICENSE_SUMMARY, encoding="utf-8")
+    (output_dir / "THIRD_PARTY_LICENSES.txt").write_text(_license_summary(platform), encoding="utf-8")
+
+
+def verify_win64_signatures(output_dir: Path) -> int:
+    """Verify every .exe/.dll/.pyd in win64 portable Python has a Valid Authenticode signature."""
+    ps_script = (
+        "$root = $env:WOU_SIGN_ROOT; "
+        "if (-not $root -or -not (Test-Path $root)) { Write-Error 'Invalid WOU_SIGN_ROOT'; exit 2 }; "
+        "$bins = Get-ChildItem -Path $root -Recurse -Include *.exe,*.dll,*.pyd; "
+        "$bad = @(); "
+        "foreach ($b in $bins) { "
+        "  $sig = Get-AuthenticodeSignature $b.FullName; "
+        "  if ($sig.Status -ne 'Valid') { $bad += \"$($b.FullName): $($sig.Status)\" } "
+        "}; "
+        "Write-Output \"CHECKED=$($bins.Count)\"; "
+        "if ($bad.Count -gt 0) { $bad | ForEach-Object { Write-Error $_ }; exit 1 }"
+    )
+    env = os.environ.copy()
+    env["WOU_SIGN_ROOT"] = str(output_dir.resolve())
+    proc = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", ps_script],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Windows Authenticode signature check FAILED:\n{proc.stdout}\n{proc.stderr}"
+        )
+    checked = 0
+    for line in proc.stdout.splitlines():
+        if line.startswith("CHECKED="):
+            checked = int(line.split("=", 1)[1].strip())
+    print(f"[SIGN] Verified Valid Authenticode signatures on all {checked} Windows binaries.")
+    return checked
 
 
 def dir_stats(root: Path) -> tuple[int, int]:
@@ -282,7 +391,6 @@ def smoke_test(output_dir: Path, platform: str, expect_pillow: bool) -> None:
         if not pyw_exe.is_file():
             raise RuntimeError(f"Expected pythonw.exe missing in {output_dir}")
 
-    # Run with clean isolated environment (no host Python on PATH)
     env: dict[str, str] = {}
     if platform == "win64":
         for k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "HOMEDRIVE", "HOMEPATH"):
@@ -317,10 +425,11 @@ def smoke_test(output_dir: Path, platform: str, expect_pillow: bool) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Fetch and trim portable Python 3.12 + Tk runtime")
-    ap.add_argument("--platform", required=True, choices=sorted(ARCHIVES.keys()))
+    ap.add_argument("--platform", required=True, choices=("win64", "macos-arm64"))
     ap.add_argument("--output", default="", help="Output directory (default: build/portable-python-<platform>)")
     ap.add_argument("--cache-dir", default="", help="Cache directory for downloaded archives")
-    ap.add_argument("--no-pillow", action="store_true", help="Skip installing Pillow for live TTF preview")
+    ap.add_argument("--with-pillow", action="store_true", help="Install Pillow (default on macos-arm64; off on win64 to keep 100% signed binaries)")
+    ap.add_argument("--no-pillow", action="store_true", help="Skip installing Pillow")
     ap.add_argument("--no-trim", action="store_true", help="Skip trimming unused stdlib modules")
     ap.add_argument("--skip-smoke", action="store_true", help="Skip native runtime smoke test")
     args = ap.parse_args()
@@ -328,10 +437,17 @@ def main() -> int:
     out_dir = Path(args.output) if args.output else (ROOT / "build" / f"portable-python-{args.platform}")
     cache_dir = Path(args.cache_dir) if args.cache_dir else (ROOT / "build" / ".cache" / "portable-python")
 
-    archive_path = download_verified(args.platform, cache_dir)
-    extract_archive(archive_path, out_dir)
+    if args.platform == "win64":
+        prepare_win64_official(out_dir, cache_dir)
+        py_ver = WIN_OFFICIAL_VERSION
+        source = f"python.org official signed MSI ({WIN_OFFICIAL_VERSION})"
+    else:
+        prepare_macos_pbs(out_dir, cache_dir)
+        py_ver = MACOS_PBS_VERSION
+        source = f"python-build-standalone ({MACOS_PBS_RELEASE})"
 
-    want_pillow = not args.no_pillow
+    # Default: macos-arm64 installs Pillow; win64 stays 100% PSF/Microsoft-signed unless --with-pillow is requested
+    want_pillow = (not args.no_pillow) if args.platform == "macos-arm64" else (args.with_pillow and not args.no_pillow)
     native = is_native_platform(args.platform)
     if want_pillow:
         if native:
@@ -343,6 +459,10 @@ def main() -> int:
     if not args.no_trim:
         trim_runtime(out_dir, args.platform)
 
+    signed_count = 0
+    if args.platform == "win64" and native and not want_pillow:
+        signed_count = verify_win64_signatures(out_dir)
+
     if not args.skip_smoke and native:
         smoke_test(out_dir, args.platform, expect_pillow=want_pillow)
 
@@ -352,10 +472,11 @@ def main() -> int:
             {
                 "status": "PASS",
                 "platform": args.platform,
-                "python_version": PORTABLE_PYTHON_VERSION,
-                "release": PORTABLE_PYTHON_RELEASE,
+                "source": source,
+                "python_version": py_ver,
                 "output": out_dir.as_posix(),
                 "pillow": want_pillow,
+                "signed_binaries_verified": signed_count,
                 "file_count": files,
                 "uncompressed_mb": round(total_bytes / (1024 * 1024), 2),
             },

@@ -9,7 +9,7 @@
 
 ## 下載對應版本（開箱即玩）
 
-下方 Assets 已內附編譯完成的繁中宿主 `dosbox-x`、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及**免安裝獨立 Python 3.12 + Tk + Pillow**（雙平台皆**不需另行安裝 Python 或 Homebrew**，解壓雙擊即可開啟完整圖形化啟動頁與字型即時預覽）：
+下方 Assets 已內附編譯完成的繁中宿主 `dosbox-x`、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及**免安裝獨立 Python 3.12 + Tk**（Windows 採用 python.org 官方 PSF 數位簽章二進位檔；雙平台皆**不需另行安裝 Python 或 Homebrew**，解壓雙擊即可開啟完整圖形化啟動頁）：
 
 | 作業系統 | 下載檔名 | 解壓根目錄啟動入口 |
 |---|---|---|
