@@ -158,6 +158,30 @@ def _write_zip_entry(zf: zipfile.ZipFile, src: Path, arcname: str, is_unix: bool
     zf.writestr(zi, src.read_bytes())
 
 
+def verify_dosbox_binary(bin_path: Path, *, allow_stale: bool = False) -> None:
+    """Guard against accidentally shipping an unpatched or stale dosbox-x binary."""
+    raw = bin_path.read_bytes()
+    for marker in (b"WOU_ZH_ENABLED", b"WOU_ZH_GAMEPAD"):
+        if marker not in raw:
+            raise RuntimeError(
+                f"DOSBox-X binary at {bin_path} is missing expected runtime marker {marker!r}. "
+                "Please re-run runtime/dosboxx/apply_patch.py and rebuild dosbox-x before packaging."
+            )
+    if not allow_stale:
+        src_dir = ROOT / "runtime" / "dosboxx"
+        newest_src = max(
+            (p.stat().st_mtime for p in src_dir.glob("wou_zh*.*") if p.is_file()),
+            default=0.0,
+        )
+        bin_mtime = bin_path.stat().st_mtime
+        if bin_mtime + 2.0 < newest_src:
+            raise RuntimeError(
+                f"DOSBox-X binary at {bin_path} is older than runtime/dosboxx/wou_zh* sources. "
+                "Please re-run runtime/dosboxx/apply_patch.py and rebuild dosbox-x "
+                "(or pass --allow-stale-dosbox to override)."
+            )
+
+
 def build_release(
     version: str,
     include_dosbox: bool,
@@ -167,6 +191,7 @@ def build_release(
     dosbox_dir: str = "",
     include_python: bool = False,
     python_dir: str = "",
+    allow_stale_dosbox: bool = False,
 ) -> dict:
     is_macos = _is_macos_platform(platform)
     plat_suffix = f"-{platform}" if platform else ""
@@ -208,6 +233,7 @@ def build_release(
             bin_src = src_dir / "dosbox-x"
             if not bin_src.is_file():
                 raise FileNotFoundError(f"Patched macOS dosbox-x binary not found at {bin_src}")
+            verify_dosbox_binary(bin_src, allow_stale=allow_stale_dosbox)
             dst_dosbox = stage_dir / "dosbox-x"
             dst_dosbox.mkdir(parents=True, exist_ok=True)
             shutil.copy2(bin_src, dst_dosbox / "dosbox-x")
@@ -238,6 +264,7 @@ def build_release(
             )
             if not exe_src.exists():
                 raise FileNotFoundError(f"Patched dosbox-x.exe not found at {exe_src}")
+            verify_dosbox_binary(exe_src, allow_stale=allow_stale_dosbox)
             dst_exe = stage_dir / "dosbox-x" / "dosbox-x.exe"
             dst_exe.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(exe_src, dst_exe)
@@ -325,6 +352,8 @@ def main() -> int:
                     help="Shorthand for --include-dosbox --include-font --include-python (ready-to-play ZIP)")
     ap.add_argument("--platform", default="",
                     help="Platform suffix (e.g. win64, macos-arm64); defaults to win64 with --out-of-the-box")
+    ap.add_argument("--allow-stale-dosbox", action="store_true",
+                    help="Bypass mtime freshness check when packaging a prebuilt dosbox-x binary")
     args = ap.parse_args()
 
     inc_dosbox = args.include_dosbox or args.out_of_the_box
@@ -340,6 +369,7 @@ def main() -> int:
         dosbox_dir=args.dosbox_dir,
         include_python=inc_python,
         python_dir=args.python_dir,
+        allow_stale_dosbox=args.allow_stale_dosbox,
     )
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0
