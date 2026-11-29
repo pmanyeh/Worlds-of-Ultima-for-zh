@@ -4,15 +4,19 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g. v1.0.0-beta.1)"
+        description: "Package version string (e.g. v1.0.1)"
         required: true
-        default: "v1.0.0-beta.1"
+        default: "v1.0.1"
+      release_tag:
+        description: "Target GitHub Release tag (defaults to version when omitted)"
+        required: false
+        default: ""
       dosbox_ref:
         description: "Upstream joncampbell123/dosbox-x branch or tag"
         required: false
         default: "master"
       publish_release:
-        description: "Upload macOS ZIP to unified GitHub Pre-release <version>"
+        description: "Upload macOS ZIP to unified GitHub Release <release_tag or version>"
         type: boolean
         required: false
         default: false
@@ -42,7 +46,10 @@ jobs:
             PUBLISH="true"
           else
             VER="${{ inputs.version }}"
-            TAG="${VER}"
+            TAG="${{ inputs.release_tag }}"
+            if [[ -z "$TAG" ]]; then
+              TAG="${VER}"
+            fi
             PUBLISH="${{ inputs.publish_release }}"
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"

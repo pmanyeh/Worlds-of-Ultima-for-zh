@@ -40,7 +40,7 @@ echo "  創世紀外傳 繁體中文版 — macOS 快速啟動選單"
 echo "=================================================================="
 echo ""
 echo "  [提示] 目前 macOS 環境尚未安裝含 Tkinter 的 Python 3，改以終端機選單啟動。"
-echo "         （若想使用圖形化啟動頁，可執行：brew install python-tk）"
+echo "         （若想使用圖形化啟動頁，可執行：brew install python-tk@3.13）"
 echo ""
 echo "  請選擇要遊玩的作品："
 echo "    1) 創世紀外傳：洪荒帝國 (The Savage Empire, SE)"
@@ -85,7 +85,7 @@ if [[ $PICKER_RC -ne 0 ]]; then
     echo "  請輸入路徑（可直接把資料夾從 Finder 拖曳到此視窗），再按 Enter："
     read -r -p "  > " GAME_DIR_IN
     # Finder drag-and-drop adds a trailing space and backslash-escapes spaces
-    GAME_DIR_IN="$(printf '%s' "$GAME_DIR_IN" | sed -e 's/[[:space:]]*$//' -e 's/\\\(.\)/\1/g' -e "s/^'\(.*\)'$/\1/")"
+    GAME_DIR_IN="$(printf '%s' "$GAME_DIR_IN" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/\\\(.\)/\1/g' -e "s/^'\(.*\)'$/\1/" -e 's/^"\(.*\)"$/\1/')"
     GAME_DIR_IN="${GAME_DIR_IN/#\~/$HOME}"
 fi
 GAME_DIR_IN="${GAME_DIR_IN%/}"
@@ -99,6 +99,12 @@ if [[ -z "$GAME_DIR_IN" || ! -d "$GAME_DIR_IN" ]]; then
 fi
 if [[ "$(basename "$GAME_DIR_IN" | tr '[:lower:]' '[:upper:]')" == "$SUBDIR" ]]; then
     GAME_DIR_IN="$(dirname "$GAME_DIR_IN")"
+fi
+LC_SUBDIR="$(printf '%s' "$SUBDIR" | tr '[:upper:]' '[:lower:]')"
+if [[ ! -d "$GAME_DIR_IN/$SUBDIR" && ! -d "$GAME_DIR_IN/$LC_SUBDIR" ]]; then
+    echo "[ERROR] 所選資料夾不含 $SUBDIR 子資料夾：$GAME_DIR_IN" >&2
+    echo "        （未寫入 config/local.json，請重新執行並選擇含 $SUBDIR/ 的遊戲資料夾）" >&2
+    exit 2
 fi
 
 if command -v python3 >/dev/null 2>&1; then

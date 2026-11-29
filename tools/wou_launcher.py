@@ -227,6 +227,14 @@ def _find_child_ci(parent: Path, name: str) -> Path | None:
 MACOS_APP_ROOTS = (Path("/Applications"), Path.home() / "Applications")
 
 
+def _resolve_macos_app_dir(game_dir: str) -> str:
+    """Expand a macOS .app bundle path (with optional trailing slash) to Contents/Resources/game."""
+    cleaned = game_dir.rstrip("/\\")
+    if cleaned.lower().endswith(".app"):
+        return str(Path(cleaned) / "Contents" / "Resources" / "game")
+    return game_dir
+
+
 def macos_app_game_dir(gid: str, app_roots: tuple[Path, ...] = MACOS_APP_ROOTS) -> str:
     """macOS only: return the DOS game folder embedded in an installed GOG .app.
 
@@ -242,8 +250,11 @@ def macos_app_game_dir(gid: str, app_roots: tuple[Path, ...] = MACOS_APP_ROOTS) 
             continue
         for app in apps:
             game_root = app / "Contents" / "Resources" / "game"
-            if (game_root / meta["subdir"] / meta["game_exe"]).is_file():
-                return str(game_root)
+            sub = _find_child_ci(game_root, meta["subdir"])
+            if sub is not None and sub.is_dir():
+                exe = _find_child_ci(sub, meta["game_exe"])
+                if exe is not None and exe.is_file():
+                    return str(game_root)
     return ""
 
 
@@ -255,9 +266,9 @@ def probe_game_dir(gid: str, game_dir: str) -> tuple[bool, str, str]:
     meta = GAME_META[gid]
     candidates: list[Path] = []
     if sys.platform == "darwin":
-        if game_dir.endswith(".app"):
-            game_dir = str(Path(game_dir) / "Contents" / "Resources" / "game")
-        elif not game_dir:
+        if game_dir:
+            game_dir = _resolve_macos_app_dir(game_dir)
+        else:
             game_dir = macos_app_game_dir(gid)
     if game_dir:
         p = Path(game_dir)
@@ -326,8 +337,8 @@ def build_launch_command(
     plat = platform or sys.platform
 
     game_dir = str(cfg.get("game_dir", "")).strip()
-    if plat == "darwin" and game_dir.endswith(".app"):
-        game_dir = str(Path(game_dir) / "Contents" / "Resources" / "game")
+    if plat == "darwin" and game_dir:
+        game_dir = _resolve_macos_app_dir(game_dir)
     if game_dir:
         p = Path(game_dir)
         if p.name.upper() == GAME_META[gid]["subdir"] and _find_child_ci(p, GAME_META[gid]["game_exe"]) is not None:
@@ -448,6 +459,11 @@ def resolve_initial_savegame_source(
     wdir = work_root if work_root is not None else (ROOT / "local" / "play" / gid)
     candidates: list[Path] = []
     gstr = str(game_dir).strip()
+    if sys.platform == "darwin":
+        if gstr:
+            gstr = _resolve_macos_app_dir(gstr)
+        else:
+            gstr = macos_app_game_dir(gid)
     if gstr:
         src_root = Path(gstr)
         if src_root.name.upper() == subdir:

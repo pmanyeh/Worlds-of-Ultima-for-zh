@@ -20,7 +20,7 @@
 | 平台 | 下載檔名 | 根目錄啟動入口 |
 |---|---|---|
 | **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
-| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
+| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
 
 ---
 
@@ -86,7 +86,7 @@
 
    > 自動偵測順序：`/Applications`（及 `~/Applications`）內的 GOG .app → `~/GOG Games/<遊戲名>`、`~/Games/<遊戲名>` → 直接放在 `~/GOG Games`、`~/Games` 或本啟動包上一層資料夾的 `SAVAGE/`、`MARTIAN/`。都找不到時會請您自行選擇資料夾。
 2. **下載、解壓並解除首次 Gatekeeper 隔離檢疫**：
-   下載並解壓 **`Worlds-of-Ultima-zhTW-v1.0.0-beta.1-macos-arm64.zip`**；因本開源測試版未購買 Apple 付費公證憑證，請在「終端機（Terminal）」進入解壓後的資料夾執行一次：
+   下載並解壓 **`Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip`**；因本開源測試版未購買 Apple 付費公證憑證，請在「終端機（Terminal）」進入解壓後的資料夾執行一次：
    ```bash
    xattr -cr .
    ```

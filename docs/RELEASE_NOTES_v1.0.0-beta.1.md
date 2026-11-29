@@ -14,7 +14,7 @@
 | 作業系統 | 下載檔名 | 解壓根目錄啟動入口 |
 |---|---|---|
 | **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
-| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
+| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
 
 > 本發布包**不包含**任何 GOG 原版遊戲檔案；兩部原版遊戲皆可在 GOG.com **官方免費領取**：
 > - 《洪荒帝國》：[GOG 免費下載頁面](https://www.gog.com/en/game/worlds_of_ultima_the_savage_empire)
@@ -76,21 +76,18 @@ FreeType 向量高解析繁中字層完整保留原版像素美術；對話中�
    - **方式 A — 圖形化啟動器（推薦，需 Python 3）**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.bat`**。
    - **方式 B — 免裝 Python 直接啟動（僅需內建 PowerShell）**：直接雙擊 `scripts\play_se_zhtw.bat` 或 `scripts\play_md_zhtw.bat`（非預設路徑請複製 `config\local.example.json` 為 `config\local.json` 填入路徑）。
 
-### macOS Apple Silicon (M1–M4, arm64)
+### macOS Apple Silicon (M1–M4, arm64)（`v1.0.1`：支援 GOG macOS `.app` 自動偵測與 Finder 選單）
 > 已內建獨立封裝的 arm64 原生 SDL2 `dosbox-x` 與所有相依 `.dylib`，一般遊玩**無需安裝 Homebrew**。
 
-1. **準備 GOG 原版遊戲資料夾（取得 `SAVAGE/` 與 `MARTIAN/`）**：
-   - 使用 `brew install innoextract` 解壓 GOG `.exe` 離線安裝檔，或直接從 Windows 複製已安裝好的遊戲資料夾至 `~/GOG Games/`：
-     ```bash
-     innoextract setup_the_savage_empire_*.exe -d "$HOME/GOG Games/The Savage Empire"
-     innoextract setup_martian_dreams_*.exe -d "$HOME/GOG Games/Martian Dreams"
-     ```
+1. **安裝 GOG 原版遊戲**：
+   - **方法 A（推薦）— GOG macOS 版**：直接安裝 GOG macOS 版至預設 `/Applications`，啟動器會自動偵測 `.app` 內的 `Contents/Resources/game/{SAVAGE,MARTIAN}`，無須任何手動設定。
+   - **方法 B**：使用 `brew install innoextract` 解壓 GOG Windows `.exe` 離線安裝檔，或從 Windows 複製已安裝好的 `SAVAGE/`、`MARTIAN/` 資料夾至 `~/GOG Games/` 或 `~/Games/`。
 2. **解壓並解除首次 Gatekeeper 隔離檢疫**：
-   下載解壓 **`Worlds-of-Ultima-zhTW-v1.0.0-beta.1-macos-arm64.zip`** 後，在終端機進入該資料夾執行一次：
+   下載解壓 **`Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip`** 後，在終端機進入該資料夾執行一次：
    ```bash
    xattr -cr .
    ```
-3. **雙擊啟動**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.command`**（有 Python/Tk 開圖形啟動器；無 Python/Tk 自動進入終端機互動選單，亦可直接雙擊 `scripts/play_se_zhtw.command`／`play_md_zhtw.command`）。
+3. **雙擊啟動**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.command`**（有 Python/Tk 開圖形啟動器，Homebrew 使用者可裝 `brew install python-tk@3.13`；無 Python/Tk 自動進入終端機互動選單，找不到遊戲時會自動開啟 Finder 選擇資料夾並記住路徑）。
 
 ---
 

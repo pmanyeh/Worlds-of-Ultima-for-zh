@@ -197,6 +197,23 @@ class TestWouLauncherSettings(unittest.TestCase):
             self.assertEqual(wl.macos_app_game_dir("md", (apps,)), "")
             self.assertEqual(wl.macos_app_game_dir("se", (Path(td) / "missing",)), "")
 
+            # Also verify case-insensitive matching inside .app bundle
+            md_game = apps / "Martian Dreams.app" / "Contents" / "Resources" / "game"
+            (md_game / "martian").mkdir(parents=True)
+            (md_game / "martian" / "game.exe").write_bytes(b"y")
+            self.assertEqual(wl.macos_app_game_dir("md", (apps,)), str(md_game))
+
+    def test_macos_app_bundle_path_expansion_in_launch_command(self) -> None:
+        for raw in ("/Applications/Savage Empire.app", "/Applications/Savage Empire.app/"):
+            cfg = dict(wl.DEFAULT_GAME_SETTINGS)
+            cfg["game_dir"] = raw
+            cmd = wl.build_launch_command("se", cfg, platform="darwin")
+            idx = cmd.index("--game-dir")
+            self.assertEqual(
+                Path(cmd[idx + 1]),
+                Path("/Applications/Savage Empire.app") / "Contents" / "Resources" / "game",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
