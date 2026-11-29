@@ -70,25 +70,33 @@
 
 > macOS 開箱即玩包已內建獨立封裝的 arm64 SDL2 `dosbox-x` 與所有相依 `.dylib`、以及開源粉圓字型，**一般遊玩不需安裝 Homebrew**。
 
-1. **準備 GOG 原版遊戲資料夾（取得 `SAVAGE/` 與 `MARTIAN/`）**：
-   GOG 下載的離線安裝檔為 Windows `.exe` 格式，您可用以下任一方法取得資料夾：
-   - **方法 A（在 Mac 上用 `innoextract` 直接解壓，推薦）**：
+1. **安裝 GOG 原版遊戲**：
+   - **方法 A（推薦）— GOG macOS 版**：用 GOG 的 macOS 安裝檔安裝到預設的 `/Applications`，會得到：
+     - `/Applications/Worlds of Ultima™  The Savage Empire.app`
+     - `/Applications/Ultima™  Worlds of Adventure 2 Martian Dreams.app`
+
+     啟動器會**自動偵測**這兩個 .app，直接使用內部的 `Contents/Resources/game/SAVAGE`、`MARTIAN` 遊戲目錄，不需任何設定。
+   - **方法 B — 用 `innoextract` 解壓 GOG Windows 安裝檔**：
      ```bash
      brew install innoextract
      innoextract setup_the_savage_empire_*.exe -d "$HOME/GOG Games/The Savage Empire"
      innoextract setup_martian_dreams_*.exe -d "$HOME/GOG Games/Martian Dreams"
      ```
-   - **方法 B**：直接從 Windows PC 複製已安裝好的 `The Savage Empire`（含 `SAVAGE/`）與 `Martian Dreams`（含 `MARTIAN/`）資料夾至 Mac 的 `~/GOG Games/`。
-2. **解壓並解除首次 Gatekeeper 隔離檢疫**：
+   - **方法 C**：從 Windows PC 複製已安裝好的 `SAVAGE/` 與 `MARTIAN/` 資料夾到 Mac（例如 `~/GOG Games/The Savage Empire/SAVAGE`，或直接放在 `~/Games/SAVAGE`、`~/Games/MARTIAN`）。
+
+   > 自動偵測順序：`/Applications`（及 `~/Applications`）內的 GOG .app → `~/GOG Games/<遊戲名>`、`~/Games/<遊戲名>` → 直接放在 `~/GOG Games`、`~/Games` 或本啟動包上一層資料夾的 `SAVAGE/`、`MARTIAN/`。都找不到時會請您自行選擇資料夾。
+2. **下載、解壓並解除首次 Gatekeeper 隔離檢疫**：
    下載並解壓 **`Worlds-of-Ultima-zhTW-v1.0.0-beta.1-macos-arm64.zip`**；因本開源測試版未購買 Apple 付費公證憑證，請在「終端機（Terminal）」進入解壓後的資料夾執行一次：
    ```bash
    xattr -cr .
    ```
+   > 請使用 Release 壓縮包遊玩。直接 `git clone` 的原始碼不含編譯好的 `dosbox-x` 與字型，啟動時會出現「找不到已修補的 dosbox-x 執行檔」。
 3. **雙擊啟動遊玩**：
    - **方式 A — 根目錄入口（推薦）**：雙擊 [開始遊玩_創世紀外傳繁中版.command](開始遊玩_創世紀外傳繁中版.command)。
-     - 若系統裝有含 Tkinter 的 Python 3（例如官網 Python 或 `brew install python-tk`），會自動開啟**圖形化啟動器與設定頁**。
-     - 若未安裝 Python／Tk，會自動顯示**終端機互動選單**，輸入 `1`（洪荒帝國）或 `2`（火星之旅）即可直接啟動！
-   - **方式 B — 直接啟動單款遊戲**：雙擊 [scripts/play_se_zhtw.command](scripts/play_se_zhtw.command) 或 [scripts/play_md_zhtw.command](scripts/play_md_zhtw.command)（若資料夾不在 `~/GOG Games/`，請將 `config/local.example.json` 複製為 `config/local.json` 填入路徑）。
+     - 若系統裝有含 Tkinter 的 Python 3，會自動開啟**圖形化啟動器與設定頁**；偵測到的遊戲會在卡片上顯示「GOG 原版已驗證」與遊戲位置。
+       - Homebrew 使用者請安裝與 Python 版本相符的 Tk，例如 `brew install python-tk@3.13`（啟動器會自動找 `/opt/homebrew/opt/python@3.x` 各版本）；也可使用 python.org 官網版 Python。
+     - 若未安裝 Python／Tk，會自動顯示**終端機互動選單**，輸入 `1`（洪荒帝國）或 `2`（火星之旅）即可啟動。若自動偵測找不到遊戲，會跳出 **Finder 資料夾選擇視窗**，選擇內含 `SAVAGE/`／`MARTIAN/` 的資料夾（或該資料夾本身）後會記在 `config/local.json`，下次不用再選。
+   - **方式 B — 直接啟動單款遊戲**：雙擊 [scripts/play_se_zhtw.command](scripts/play_se_zhtw.command) 或 [scripts/play_md_zhtw.command](scripts/play_md_zhtw.command)。同樣會自動偵測上述位置；若遊戲放在其他地方，請將 `config/local.example.json` 複製為 `config/local.json`，填入 `gog_se_dir`／`gog_md_dir`。
 
 <details>
 <summary>macOS / POSIX Bash 進階啟動參數範例（點擊展開）</summary>

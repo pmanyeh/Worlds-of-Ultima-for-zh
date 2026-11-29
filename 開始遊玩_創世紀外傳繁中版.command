@@ -8,10 +8,19 @@ cd "$DIR"
 
 # Find a Python 3 interpreter that has working tkinter support
 PY_BIN=""
+# Homebrew's `python-tk@3.x` only adds Tk to that exact python@3.x, which may not be
+# the default python3, so also probe versioned interpreters (newest first).
+VERSIONED_PY=()
+for prefix in /opt/homebrew /usr/local; do
+    for v in 3.15 3.14 3.13 3.12 3.11 3.10; do
+        VERSIONED_PY+=("$prefix/opt/python@$v/bin/python$v")
+    done
+done
 for cand in \
     /opt/homebrew/bin/python3 \
     /usr/local/bin/python3 \
     /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
+    "${VERSIONED_PY[@]}" \
     "$(command -v python3 2>/dev/null || true)"
 do
     if [[ -n "$cand" && -x "$cand" ]]; then
@@ -40,13 +49,76 @@ echo "    q) 離開"
 echo ""
 read -r -p "  請輸入選項 [1/2/q]： " choice
 case "$choice" in
-    1)
-        exec bash "$DIR/scripts/play_wou_zhtw.sh" --game se "$@"
-        ;;
-    2)
-        exec bash "$DIR/scripts/play_wou_zhtw.sh" --game md "$@"
-        ;;
-    *)
-        exit 0
-        ;;
+    1) GAME_ID="se"; SUBDIR="SAVAGE";  LOCAL_KEY="gog_se_dir" ;;
+    2) GAME_ID="md"; SUBDIR="MARTIAN"; LOCAL_KEY="gog_md_dir" ;;
+    *) exit 0 ;;
 esac
+
+# The terminal menu has no settings page, so when the play script cannot find the
+# GOG folder (exit 2), ask for it here and remember it in config/local.json.
+set +e
+bash "$DIR/scripts/play_wou_zhtw.sh" --game "$GAME_ID" "$@"
+RC=$?
+set -e
+if [[ $RC -ne 2 ]]; then
+    exit "$RC"
+fi
+
+echo ""
+echo "  未在 /Applications 找到已安裝的遊戲，請選擇 GOG 原版遊戲資料夾"
+echo "  （內含 $SUBDIR/ 的資料夾，或 $SUBDIR 資料夾本身）。"
+GAME_DIR_IN=""
+PICKER_RC=1
+if command -v osascript >/dev/null 2>&1; then
+    set +e
+    PICKER_OUT="$(osascript -e "POSIX path of (choose folder with prompt \"請選擇含 $SUBDIR 的遊戲資料夾\" default location (path to applications folder))" 2>&1)"
+    PICKER_RC=$?
+    set -e
+    if [[ $PICKER_RC -eq 0 ]]; then
+        GAME_DIR_IN="$PICKER_OUT"
+    elif [[ "$PICKER_OUT" == *"-128"* ]]; then
+        echo "  已取消。"
+        exit 2
+    fi
+fi
+if [[ $PICKER_RC -ne 0 ]]; then
+    echo "  請輸入路徑（可直接把資料夾從 Finder 拖曳到此視窗），再按 Enter："
+    read -r -p "  > " GAME_DIR_IN
+    # Finder drag-and-drop adds a trailing space and backslash-escapes spaces
+    GAME_DIR_IN="$(printf '%s' "$GAME_DIR_IN" | sed -e 's/[[:space:]]*$//' -e 's/\\\(.\)/\1/g' -e "s/^'\(.*\)'$/\1/")"
+    GAME_DIR_IN="${GAME_DIR_IN/#\~/$HOME}"
+fi
+GAME_DIR_IN="${GAME_DIR_IN%/}"
+# A selected .app bundle means its embedded Contents/Resources/game folder
+if [[ "$GAME_DIR_IN" == *.app && -d "$GAME_DIR_IN/Contents/Resources/game" ]]; then
+    GAME_DIR_IN="$GAME_DIR_IN/Contents/Resources/game"
+fi
+if [[ -z "$GAME_DIR_IN" || ! -d "$GAME_DIR_IN" ]]; then
+    echo "[ERROR] 找不到資料夾：$GAME_DIR_IN" >&2
+    exit 2
+fi
+if [[ "$(basename "$GAME_DIR_IN" | tr '[:lower:]' '[:upper:]')" == "$SUBDIR" ]]; then
+    GAME_DIR_IN="$(dirname "$GAME_DIR_IN")"
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+    python3 - "$DIR/config/local.json" "$LOCAL_KEY" "$GAME_DIR_IN" <<'PYEOF' || true
+import json, sys
+from pathlib import Path
+path, key, value = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+data = {}
+if path.is_file():
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        data = {}
+if not isinstance(data, dict):
+    data = {}
+data[key] = value
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+print(f"  [已記住] {key} = {value}（config/local.json）")
+PYEOF
+fi
+
+exec bash "$DIR/scripts/play_wou_zhtw.sh" --game "$GAME_ID" "$@" --game-dir "$GAME_DIR_IN"

@@ -224,6 +224,29 @@ def _find_child_ci(parent: Path, name: str) -> Path | None:
     return None
 
 
+MACOS_APP_ROOTS = (Path("/Applications"), Path.home() / "Applications")
+
+
+def macos_app_game_dir(gid: str, app_roots: tuple[Path, ...] = MACOS_APP_ROOTS) -> str:
+    """macOS only: return the DOS game folder embedded in an installed GOG .app.
+
+    GOG's macOS install (e.g. "Worlds of Ultima™  The Savage Empire.app") keeps the
+    original files in Contents/Resources/game/<SUBDIR>/. Mirrors the auto-detection
+    in scripts/play_wou_zhtw.sh so the GUI and the shell launcher agree.
+    """
+    meta = GAME_META[gid]
+    for root in app_roots:
+        try:
+            apps = sorted(root.glob("*.app"))
+        except OSError:
+            continue
+        for app in apps:
+            game_root = app / "Contents" / "Resources" / "game"
+            if (game_root / meta["subdir"] / meta["game_exe"]).is_file():
+                return str(game_root)
+    return ""
+
+
 def probe_game_dir(gid: str, game_dir: str) -> tuple[bool, str, str]:
     """Validate a GOG game directory (or existing isolated play copy).
 
@@ -231,6 +254,11 @@ def probe_game_dir(gid: str, game_dir: str) -> tuple[bool, str, str]:
     """
     meta = GAME_META[gid]
     candidates: list[Path] = []
+    if sys.platform == "darwin":
+        if game_dir.endswith(".app"):
+            game_dir = str(Path(game_dir) / "Contents" / "Resources" / "game")
+        elif not game_dir:
+            game_dir = macos_app_game_dir(gid)
     if game_dir:
         p = Path(game_dir)
         candidates.append(p)
@@ -298,6 +326,8 @@ def build_launch_command(
     plat = platform or sys.platform
 
     game_dir = str(cfg.get("game_dir", "")).strip()
+    if plat == "darwin" and game_dir.endswith(".app"):
+        game_dir = str(Path(game_dir) / "Contents" / "Resources" / "game")
     if game_dir:
         p = Path(game_dir)
         if p.name.upper() == GAME_META[gid]["subdir"] and _find_child_ci(p, GAME_META[gid]["game_exe"]) is not None:

@@ -270,13 +270,29 @@ FONT_PATH="${FONT_PATH:-${CFG_FONT_PATH:-$LOCAL_FONT_PATH}}"
 TITLE_FONT_PATH="${TITLE_FONT_PATH:-$CFG_TITLE_FONT_PATH}"
 
 # 2. Resolve GOG game directory
+# A candidate only counts when it actually contains $SUBDIR/ (e.g. ~/Games/MARTIAN),
+# so a generic folder like ~/Games is not picked by mistake.
+# The GOG macOS install is an .app bundle with the DOS files in Contents/Resources/game/
+# (e.g. "/Applications/Worlds of Ultima™  The Savage Empire.app"), so look there first.
 if [[ -z "$GAME_DIR" ]]; then
+    for app in /Applications/*.app "$HOME/Applications"/*.app; do
+        if [[ -f "$app/Contents/Resources/game/$SUBDIR/$GAME_EXE" ]]; then
+            GAME_DIR="$app/Contents/Resources/game"
+            break
+        fi
+    done
+fi
+if [[ -z "$GAME_DIR" ]]; then
+    lc_subdir="$(printf '%s' "$SUBDIR" | tr '[:upper:]' '[:lower:]')"
     for cand in \
         "$HOME/GOG Games/$DEFAULT_GOG_NAME" \
         "$HOME/Games/$DEFAULT_GOG_NAME" \
-        "/Applications/$DEFAULT_GOG_NAME"
+        "/Applications/$DEFAULT_GOG_NAME" \
+        "$HOME/GOG Games" \
+        "$HOME/Games" \
+        "$(dirname "$ROOT")"
     do
-        if [[ -d "$cand" ]]; then
+        if [[ -d "$cand/$SUBDIR" || -d "$cand/$lc_subdir" ]]; then
             GAME_DIR="$cand"
             break
         fi

@@ -182,6 +182,21 @@ class TestWouLauncherSettings(unittest.TestCase):
             self.assertIsNotNone(b2)
             self.assertEqual((dst2 / "OBJLIST").read_bytes(), b"INIT_FALLBACK_OBJLIST")
 
+    def test_macos_app_game_dir_picks_matching_gog_bundle(self) -> None:
+        # GOG macOS installs embed the DOS game under Contents/Resources/game/<SUBDIR>;
+        # each game must resolve to its own bundle and ignore unrelated .app bundles.
+        with tempfile.TemporaryDirectory() as td:
+            apps = Path(td) / "Applications"
+            se_game = apps / "Worlds of Ultima™  The Savage Empire.app" / "Contents" / "Resources" / "game"
+            (se_game / "SAVAGE").mkdir(parents=True)
+            (se_game / "SAVAGE" / "GAME.EXE").write_bytes(b"x")
+            other = apps / "Ultima™ 8 Gold Edition.app" / "Contents" / "Resources" / "game" / "ULTIMA8"
+            other.mkdir(parents=True)
+
+            self.assertEqual(wl.macos_app_game_dir("se", (apps,)), str(se_game))
+            self.assertEqual(wl.macos_app_game_dir("md", (apps,)), "")
+            self.assertEqual(wl.macos_app_game_dir("se", (Path(td) / "missing",)), "")
+
 
 if __name__ == "__main__":
     unittest.main()
