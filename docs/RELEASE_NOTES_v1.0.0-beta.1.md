@@ -9,11 +9,11 @@
 
 ## 下載對應版本（開箱即玩）
 
-下方 Assets 已內附編譯完成的繁中宿主 `dosbox-x` 與 SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，請依作業系統下載對應壓縮包：
+下方 Assets 已內附編譯完成的繁中宿主 `dosbox-x`、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及**免安裝獨立 Python 3.12 + Tk + Pillow**（雙平台皆**不需另行安裝 Python 或 Homebrew**，解壓雙擊即可開啟完整圖形化啟動頁與字型即時預覽）：
 
 | 作業系統 | 下載檔名 | 解壓根目錄啟動入口 |
 |---|---|---|
-| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
+| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
 | **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
 
 > 本發布包**不包含**任何 GOG 原版遊戲檔案；兩部原版遊戲皆可在 GOG.com **官方免費領取**：
@@ -69,15 +69,15 @@ FreeType 向量高解析繁中字層完整保留原版像素美術；對話中�
 
 ## 安裝與啟動教學
 
-### Windows 10 / 11 (x64)
+### Windows 10 / 11 (x64)（`v1.0.1`：內附免安裝 Python + Tk，免裝環境直開圖形啟動頁）
 1. 前往上方 GOG 頁面免費領取並安裝原版遊戲。
-2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip`**。
+2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.1-win64.zip`**。
 3. 選擇以下任一種方式啟動（皆在獨立隔離副本 `local\play\{se,md}` 執行，**絕不修改 GOG 原版資料夾**）：
-   - **方式 A — 圖形化啟動器（推薦，需 Python 3）**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.bat`**。
-   - **方式 B — 免裝 Python 直接啟動（僅需內建 PowerShell）**：直接雙擊 `scripts\play_se_zhtw.bat` 或 `scripts\play_md_zhtw.bat`（非預設路徑請複製 `config\local.example.json` 為 `config\local.json` 填入路徑）。
+   - **方式 A — 圖形化啟動器（推薦，免裝任何軟體）**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.bat`** 即可直接開啟完整圖形化啟動頁與設定介面。
+   - **方式 B — 直接啟動單款遊戲（純 PowerShell）**：直接雙擊 `scripts\play_se_zhtw.bat` 或 `scripts\play_md_zhtw.bat`（非預設路徑請複製 `config\local.example.json` 為 `config\local.json` 填入路徑）。
 
-### macOS Apple Silicon (M1–M4, arm64)（`v1.0.1`：支援 GOG macOS `.app` 自動偵測與 Finder 選單）
-> 已內建獨立封裝的 arm64 原生 SDL2 `dosbox-x` 與所有相依 `.dylib`，一般遊玩**無需安裝 Homebrew**。
+### macOS Apple Silicon (M1–M4, arm64)（`v1.0.1`：內附免安裝 Python + Tk、GOG `.app` 自動偵測）
+> 已內建獨立封裝的 arm64 原生 SDL2 `dosbox-x`、所有相依 `.dylib` 與免安裝 Python 3.12 + Tk + Pillow，**無需安裝 Homebrew 或系統 Python**。
 
 1. **安裝 GOG 原版遊戲**：
    - **方法 A（推薦）— GOG macOS 版**：直接安裝 GOG macOS 版至預設 `/Applications`，啟動器會自動偵測 `.app` 內的 `Contents/Resources/game/{SAVAGE,MARTIAN}`，無須任何手動設定。
@@ -87,7 +87,7 @@ FreeType 向量高解析繁中字層完整保留原版像素美術；對話中�
    ```bash
    xattr -cr .
    ```
-3. **雙擊啟動**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.command`**（有 Python/Tk 開圖形啟動器，Homebrew 使用者可裝 `brew install python-tk@3.13`；無 Python/Tk 自動進入終端機互動選單，找不到遊戲時會自動開啟 Finder 選擇資料夾並記住路徑）。
+3. **雙擊啟動**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.command`** 即可直接開啟完整圖形化啟動頁與設定介面（若自行 `git clone` 未含內建 Python，會自動找系統 Python/Tk 或退回終端機互動選單＋Finder 資料夾選擇視窗）。
 
 ---
 

@@ -174,8 +174,14 @@ CFG_TITLE_FONT_PATH=""
 LOCAL_GOG_DIR=""
 LOCAL_FONT_PATH=""
 
-if command -v python3 >/dev/null 2>&1; then
-    eval "$(python3 - "$ROOT" "$GAME" "$LOCAL_DIR_KEY" <<'PYEOF'
+CFG_PY=""
+if [[ -x "$ROOT/python/bin/python3" ]]; then
+    CFG_PY="$ROOT/python/bin/python3"
+elif command -v python3 >/dev/null 2>&1; then
+    CFG_PY="$(command -v python3)"
+fi
+if [[ -n "$CFG_PY" ]]; then
+    eval "$("$CFG_PY" - "$ROOT" "$GAME" "$LOCAL_DIR_KEY" <<'PYEOF'
 import json, shlex, sys
 from pathlib import Path
 

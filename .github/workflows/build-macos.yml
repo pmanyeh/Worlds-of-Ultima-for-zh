@@ -168,6 +168,19 @@ jobs:
             exit 1
           fi
 
+      - name: Fetch, trim, and sign portable Python 3.12 + Tk + Pillow (macos-arm64)
+        run: |
+          python3 tools/fetch_portable_python.py \
+            --platform macos-arm64 \
+            --output build/portable-python-macos-arm64
+          find build/portable-python-macos-arm64 \( -name '*.dylib' -o -name '*.so' \) -type f \
+            -exec codesign --force --sign - {} \;
+          find build/portable-python-macos-arm64/bin -type f \
+            -exec codesign --force --sign - {} \;
+          env -i HOME="$HOME" PATH="/usr/bin:/bin" \
+            build/portable-python-macos-arm64/bin/python3 -c \
+            "import tkinter, tkinter.ttk; from PIL import Image, ImageFont, ImageTk; print('PORTABLE_PY_OK', tkinter.TkVersion)"
+
       - name: Package out-of-the-box macOS arm64 ZIP
         env:
           VER: ${{ steps.meta.outputs.version }}
@@ -177,13 +190,19 @@ jobs:
             --out-of-the-box \
             --platform macos-arm64 \
             --dosbox-dir build/macos-dosbox \
+            --python-dir build/portable-python-macos-arm64 \
             --font fonts/jf-openhuninn-2.1.ttf
           ZIP="dist/Worlds-of-Ultima-zhTW-${VER}-macos-arm64.zip"
           shasum -a 256 "$ZIP" | sed 's|dist/||' > "${ZIP}.sha256"
           cat "${ZIP}.sha256"
-          echo "=== Verify executable permissions inside ZIP ==="
+          echo "=== Verify executable permissions & unzipped portable Python ==="
           unzip -Z1 "$ZIP" | head -n 30
-          unzip -l "$ZIP" | tail -n 10
+          rm -rf build/verify-unzip
+          unzip -q "$ZIP" -d build/verify-unzip
+          env -i HOME="$HOME" PATH="/usr/bin:/bin" \
+            "build/verify-unzip/Worlds-of-Ultima-zhTW-${VER}-macos-arm64/python/bin/python3" -c \
+            "import tkinter; from PIL import ImageFont; print('UNZIPPED_PY_OK', tkinter.TkVersion)"
+          rm -rf build/verify-unzip
 
       - name: Upload macOS build artifact
         uses: actions/upload-artifact@v4

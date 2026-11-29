@@ -12,8 +12,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -71,7 +73,7 @@ MACOS_LAUNCHER_FILES = [
     "scripts/play_md_zhtw.command",
 ]
 
-UNIX_EXEC_SUFFIXES = {".sh", ".command", ".dylib"}
+UNIX_EXEC_SUFFIXES = {".sh", ".command", ".dylib", ".so"}
 
 
 def sha256_file(path: Path) -> str:
@@ -85,7 +87,7 @@ def sha256_file(path: Path) -> str:
 def audit_staging(stage_dir: Path) -> list[str]:
     violations: list[str] = []
     for p in stage_dir.rglob("*"):
-        if not p.is_file():
+        if not (p.is_symlink() or p.is_file()):
             continue
         rel = p.relative_to(stage_dir).as_posix()
         if p.name.upper() in FORBIDDEN_NAMES or p.name in FORBIDDEN_NAMES:
@@ -130,18 +132,26 @@ def _normalize_lf(path: Path) -> None:
 
 
 def _write_zip_entry(zf: zipfile.ZipFile, src: Path, arcname: str, is_unix: bool) -> None:
+    if src.is_symlink():
+        zi = zipfile.ZipInfo(arcname)
+        zi.create_system = 3  # Unix
+        zi.compress_type = zipfile.ZIP_DEFLATED
+        zi.external_attr = 0o120777 << 16  # symlink
+        zf.writestr(zi, os.readlink(src))
+        return
     if not is_unix:
         zf.write(src, arcname=arcname)
         return
     zi = zipfile.ZipInfo(arcname)
     st = src.stat()
-    import time
     zi.date_time = time.localtime(st.st_mtime)[:6]
     zi.compress_type = zipfile.ZIP_DEFLATED
     zi.create_system = 3  # Unix
     is_exec = (
         src.suffix.lower() in UNIX_EXEC_SUFFIXES
         or arcname.endswith("/dosbox-x/dosbox-x")
+        or "/python/bin/" in arcname
+        or bool(st.st_mode & 0o111)
     )
     mode = 0o100755 if is_exec else 0o100644
     zi.external_attr = mode << 16
@@ -155,6 +165,8 @@ def build_release(
     explicit_font: str = "",
     platform: str = "",
     dosbox_dir: str = "",
+    include_python: bool = False,
+    python_dir: str = "",
 ) -> dict:
     is_macos = _is_macos_platform(platform)
     plat_suffix = f"-{platform}" if platform else ""
@@ -244,15 +256,27 @@ def build_release(
         shutil.copy2(ofl_src, stage_dir / "fonts" / "OFL-1.1-jf-openhuninn.txt")
         copied.append("fonts/OFL-1.1-jf-openhuninn.txt")
 
+    if include_python:
+        plat_key = "macos-arm64" if is_macos else "win64"
+        py_src = Path(python_dir) if python_dir else (ROOT / "build" / f"portable-python-{plat_key}")
+        req_bin = (py_src / "bin" / "python3") if is_macos else (py_src / "pythonw.exe")
+        if not (req_bin.is_file() or req_bin.is_symlink()):
+            raise FileNotFoundError(
+                f"Portable Python runtime not found at {py_src} (missing {req_bin.name}). "
+                f"Run: python tools/fetch_portable_python.py --platform {plat_key}"
+            )
+        shutil.copytree(py_src, stage_dir / "python", symlinks=True)
+        copied.append("python/")
+
     violations = audit_staging(stage_dir)
     if violations:
         shutil.rmtree(stage_dir)
         raise RuntimeError(f"Release staging audit FAILED: {violations}")
 
-    # Emit SHA256SUMS.txt
+    # Emit SHA256SUMS.txt (regular files only; symlinks are preserved in the ZIP)
     sums_lines: list[str] = []
     for p in sorted(stage_dir.rglob("*")):
-        if p.is_file():
+        if not p.is_symlink() and p.is_file():
             rel = p.relative_to(stage_dir).as_posix()
             sums_lines.append(f"{sha256_file(p)}  {rel}")
     (stage_dir / "SHA256SUMS.txt").write_text("\n".join(sums_lines) + "\n", encoding="utf-8")
@@ -261,7 +285,7 @@ def build_release(
         zip_path.unlink()
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for p in sorted(stage_dir.rglob("*")):
-            if p.is_file():
+            if p.is_symlink() or p.is_file():
                 arc = f"{pkg_name}/{p.relative_to(stage_dir).as_posix()}"
                 _write_zip_entry(zf, p, arc, is_unix=is_macos)
 
@@ -271,6 +295,7 @@ def build_release(
         "platform": platform,
         "include_dosbox": include_dosbox,
         "include_font": include_font,
+        "include_python": include_python,
         "file_count": len(sums_lines) + 1,
         "stage_dir": stage_dir.as_posix(),
         "zip_path": zip_path.as_posix(),
@@ -286,18 +311,25 @@ def main() -> int:
                     help="Bundle patched dosbox-x binary + GPLv2 COPYING")
     ap.add_argument("--include-font", action="store_true",
                     help="Bundle SIL OFL 1.1 jf-openhuninn-2.1.ttf + license text")
+    ap.add_argument("--include-python", action="store_true",
+                    help="Bundle portable Python 3.12 + Tk runtime for zero-dependency GUI launcher")
+    ap.add_argument("--no-python", action="store_true",
+                    help="Omit bundled portable Python even when --out-of-the-box is set")
     ap.add_argument("--font", default="",
                     help="Explicit path to jf-openhuninn-2.1.ttf when using --include-font")
     ap.add_argument("--dosbox-dir", default="",
                     help="Explicit directory containing built dosbox-x binary (and libs/ on macOS)")
+    ap.add_argument("--python-dir", default="",
+                    help="Explicit directory containing prepared portable Python runtime")
     ap.add_argument("--out-of-the-box", action="store_true",
-                    help="Shorthand for --include-dosbox --include-font (ready-to-play release ZIP)")
+                    help="Shorthand for --include-dosbox --include-font --include-python (ready-to-play ZIP)")
     ap.add_argument("--platform", default="",
                     help="Platform suffix (e.g. win64, macos-arm64); defaults to win64 with --out-of-the-box")
     args = ap.parse_args()
 
     inc_dosbox = args.include_dosbox or args.out_of_the_box
     inc_font = args.include_font or args.out_of_the_box
+    inc_python = (args.include_python or args.out_of_the_box) and (not args.no_python)
     platform = args.platform.strip() or ("win64" if inc_dosbox else "")
     res = build_release(
         args.version,
@@ -306,6 +338,8 @@ def main() -> int:
         args.font,
         platform=platform,
         dosbox_dir=args.dosbox_dir,
+        include_python=inc_python,
+        python_dir=args.python_dir,
     )
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0

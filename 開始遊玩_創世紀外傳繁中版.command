@@ -7,6 +7,8 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 
 # Find a Python 3 interpreter that has working tkinter support
+# Prefer bundled portable Python inside the release package so no system Python/Tk is required.
+unset PYTHONPATH PYTHONHOME
 PY_BIN=""
 # Homebrew's `python-tk@3.x` only adds Tk to that exact python@3.x, which may not be
 # the default python3, so also probe versioned interpreters (newest first).
@@ -17,6 +19,7 @@ for prefix in /opt/homebrew /usr/local; do
     done
 done
 for cand in \
+    "$DIR/python/bin/python3" \
     /opt/homebrew/bin/python3 \
     /usr/local/bin/python3 \
     /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
@@ -107,8 +110,14 @@ if [[ ! -d "$GAME_DIR_IN/$SUBDIR" && ! -d "$GAME_DIR_IN/$LC_SUBDIR" ]]; then
     exit 2
 fi
 
-if command -v python3 >/dev/null 2>&1; then
-    python3 - "$DIR/config/local.json" "$LOCAL_KEY" "$GAME_DIR_IN" <<'PYEOF' || true
+JSON_PY=""
+if [[ -x "$DIR/python/bin/python3" ]]; then
+    JSON_PY="$DIR/python/bin/python3"
+elif command -v python3 >/dev/null 2>&1; then
+    JSON_PY="$(command -v python3)"
+fi
+if [[ -n "$JSON_PY" ]]; then
+    "$JSON_PY" - "$DIR/config/local.json" "$LOCAL_KEY" "$GAME_DIR_IN" <<'PYEOF' || true
 import json, sys
 from pathlib import Path
 path, key, value = Path(sys.argv[1]), sys.argv[2], sys.argv[3]

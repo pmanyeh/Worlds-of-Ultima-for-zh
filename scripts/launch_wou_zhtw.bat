@@ -3,6 +3,16 @@ REM Worlds of Ultima Traditional Chinese Front-Page Launcher (SE + MD)
 setlocal
 chcp 65001 >nul 2>&1
 cd /d "%~dp0.."
+set "PYTHONPATH="
+set "PYTHONHOME="
+if exist "%~dp0..\python\pythonw.exe" (
+    start "" "%~dp0..\python\pythonw.exe" "%~dp0..\tools\wou_launcher.py" %*
+    goto :eof
+)
+if exist "%~dp0..\python\python.exe" (
+    "%~dp0..\python\python.exe" "%~dp0..\tools\wou_launcher.py" %*
+    goto :eof
+)
 where pythonw >nul 2>&1
 if %errorlevel%==0 (
     start "" pythonw "%~dp0..\tools\wou_launcher.py" %*

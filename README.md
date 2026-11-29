@@ -15,11 +15,11 @@
 
 ## 下載發布版本（Windows 與 macOS 同頁下載）
 
-請前往統一發布頁面 [**`v1.0.0-beta.1` Release**](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1) 依您的作業系統下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主與 SIL OFL 1.1 開源「jf open 粉圓 2.1」字型）：
+請前往統一發布頁面 [**`v1.0.0-beta.1` Release**](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1) 依您的作業系統下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及免安裝獨立 Python 3.12 + Tk + Pillow，**完全不需另外安裝 Python 或 Homebrew 即可雙擊開啟圖形化啟動頁**）：
 
 | 平台 | 下載檔名 | 根目錄啟動入口 |
 |---|---|---|
-| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
+| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
 | **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
 
 ---
@@ -36,11 +36,11 @@
 ## 快速開始：Windows 10 / 11 (x64)
 
 1. 前往上方 GOG 連結免費領取並安裝《洪荒帝國》與／或《火星之旅》。
-2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip`**。
+2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.1-win64.zip`**。
 3. 選擇以下任一種方式啟動（皆自動在隔離資料夾 `local\play\{se,md}` 執行，**絕不修改 GOG 原版資料夾**）：
-   - **方式 A — 圖形化啟動器（推薦，需 Python 3）**：
-     直接雙擊解壓縮根目錄的 [開始遊玩_創世紀外傳繁中版.bat](開始遊玩_創世紀外傳繁中版.bat)（或執行 `python tools/wou_launcher.py`）。可為 SE／MD 分別指定 GOG 路徑、即時預覽繁中字型、調整視窗倍率／全螢幕，並逐項開關所有現代化功能與原版密技。
-   - **方式 B — 免裝 Python 直接啟動（僅需 Windows 內建 PowerShell）**：
+   - **方式 A — 圖形化啟動器（推薦，已內附免安裝 Python 3.12 + Tk，免任何前置安裝）**：
+     直接雙擊解壓縮根目錄的 [開始遊玩_創世紀外傳繁中版.bat](開始遊玩_創世紀外傳繁中版.bat) 即可開啟完整圖形化啟動頁！可為 SE／MD 分別指定 GOG 路徑、即時預覽繁中字型、調整視窗倍率／全螢幕，並逐項開關所有現代化功能與原版密技。
+   - **方式 B — 直接啟動單款遊戲（純 PowerShell）**：
      - 若 GOG 安裝在預設路徑（`C:\GOG Games\The Savage Empire`、`C:\GOG Games\Martian Dreams`），直接雙擊 [scripts/play_se_zhtw.bat](scripts/play_se_zhtw.bat) 或 [scripts/play_md_zhtw.bat](scripts/play_md_zhtw.bat) 即可遊玩。
      - 若安裝在其他磁碟機，先將 `config\local.example.json` 複製為 `config\local.json` 並填入 `gog_se_dir`／`gog_md_dir`，再雙擊上述 `.bat`。
 
@@ -68,7 +68,7 @@
 
 ## 快速開始：macOS Apple Silicon (M1 / M2 / M3 / M4)
 
-> macOS 開箱即玩包已內建獨立封裝的 arm64 SDL2 `dosbox-x` 與所有相依 `.dylib`、以及開源粉圓字型，**一般遊玩不需安裝 Homebrew**。
+> macOS 開箱即玩包已內建獨立封裝的 arm64 SDL2 `dosbox-x` 與所有相依 `.dylib`、開源粉圓字型，以及免安裝 Python 3.12 + Tk + Pillow，**不需安裝 Homebrew 或系統 Python 即可直接開啟圖形化啟動頁**。
 
 1. **安裝 GOG 原版遊戲**：
    - **方法 A（推薦）— GOG macOS 版**：用 GOG 的 macOS 安裝檔安裝到預設的 `/Applications`，會得到：
@@ -93,9 +93,8 @@
    > 請使用 Release 壓縮包遊玩。直接 `git clone` 的原始碼不含編譯好的 `dosbox-x` 與字型，啟動時會出現「找不到已修補的 dosbox-x 執行檔」。
 3. **雙擊啟動遊玩**：
    - **方式 A — 根目錄入口（推薦）**：雙擊 [開始遊玩_創世紀外傳繁中版.command](開始遊玩_創世紀外傳繁中版.command)。
-     - 若系統裝有含 Tkinter 的 Python 3，會自動開啟**圖形化啟動器與設定頁**；偵測到的遊戲會在卡片上顯示「GOG 原版已驗證」與遊戲位置。
-       - Homebrew 使用者請安裝與 Python 版本相符的 Tk，例如 `brew install python-tk@3.13`（啟動器會自動找 `/opt/homebrew/opt/python@3.x` 各版本）；也可使用 python.org 官網版 Python。
-     - 若未安裝 Python／Tk，會自動顯示**終端機互動選單**，輸入 `1`（洪荒帝國）或 `2`（火星之旅）即可啟動。若自動偵測找不到遊戲，會跳出 **Finder 資料夾選擇視窗**，選擇內含 `SAVAGE/`／`MARTIAN/` 的資料夾（或該資料夾本身）後會記在 `config/local.json`，下次不用再選。
+     - 壓縮包已內附免安裝 Python 3.12 + Tk + Pillow，會**直接開啟圖形化啟動器與設定頁**；偵測到的遊戲會在卡片上顯示「GOG 原版已驗證」與遊戲位置，並可即時預覽中文字型。
+     - 若為開發者自行 `git clone`（未含內建 `python/`），會自動尋找系統或 Homebrew 的 `python-tk@3.x`；若無 Tk 則自動退回終端機互動選單，找不到遊戲時跳出 **Finder 資料夾選擇視窗** 並記在 `config/local.json`。
    - **方式 B — 直接啟動單款遊戲**：雙擊 [scripts/play_se_zhtw.command](scripts/play_se_zhtw.command) 或 [scripts/play_md_zhtw.command](scripts/play_md_zhtw.command)。同樣會自動偵測上述位置；若遊戲放在其他地方，請將 `config/local.example.json` 複製為 `config/local.json`，填入 `gog_se_dir`／`gog_md_dir`。
 
 <details>

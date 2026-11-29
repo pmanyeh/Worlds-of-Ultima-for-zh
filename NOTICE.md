@@ -21,6 +21,7 @@
 | **DOSBox-X** | `GPL-2.0` | 執行期模擬底座。任何包含客製化 `dosbox-x.exe` 之發行物均須隨附 `COPYING` 全文與完整對應補丁原始碼（`runtime/dosboxx/`）。 |
 | **FreeType** | `FTL` / `GPL-2.0` | DOSBox-X 內建向量字型光柵化引擎，用於高解析繁體中文疊層渲染。 |
 | **jf open 粉圓 2.1**（`jf-openhuninn-2.1.ttf`，[justfont/open-huninn-font](https://github.com/justfont/open-huninn-font)） | `SIL Open Font License 1.1` | 鎖定之繁體中文字型（全語料 19,465 條零缺字）。使用者自行下載或於隨附發行時保留原始 `OFL-1.1` 授權與署名。 |
+| **CPython 3.12 / python-build-standalone / Tcl-Tk / Pillow**（[astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone)） | `PSF-2.0` / `MPL-2.0` / `Tcl/Tk` / `MIT-CMU` | 隨開箱即玩發行包附帶之免安裝精簡 Python + Tk + Pillow 執行環境（`python/`），使無預裝 Python 之使用者亦能直接開啟圖形化啟動頁與字型即時預覽。授權細節見 `python/THIRD_PARTY_LICENSES.txt`。 |
 | **u6-cht**（[wicanr2/u6-cht](https://github.com/wicanr2/u6-cht)） | 文件 `CC BY 4.0` / 詞庫 `CC BY-SA 4.0` / 工具 `MIT` / Patch `GPL-3.0+` | *Ultima* 系列共同術語參考與 16×16 高解析中文疊層設計啟發。 |
 | **pu6e-reloaded**（[Shin-Aska/pu6e-reloaded](https://github.com/Shin-Aska/pu6e-reloaded)） | `GPL-2.0-or-later` | 遊戲資料結構交叉參考。 |
 | **DOSBox-X-MCP-Debugger**（[pmanyeh/DOSBox-X-MCP-Debugger](https://github.com/pmanyeh/DOSBox-X-MCP-Debugger)） | `dosbox-src` 為 `GPL-2.0` | 研發期實機除錯與自動化證據蒐集工具（僅作本機研發呼叫，未內嵌於發行物）。 |
