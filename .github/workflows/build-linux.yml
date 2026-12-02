@@ -101,20 +101,23 @@ jobs:
           rm -rf build/linux-dosbox
           mkdir -p build/linux-dosbox/libs
           cp build/dosbox-x-wou/src/dosbox-x build/linux-dosbox/dosbox-x
+          strip --strip-unneeded build/linux-dosbox/dosbox-x
           cp build/dosbox-x-wou/COPYING build/linux-dosbox/COPYING
           chmod +x build/linux-dosbox/dosbox-x
+          ls -lh build/linux-dosbox/dosbox-x
 
-          # Bundle non-core runtime .so dependencies (exclude glibc, libstdc++, libgcc, GL/X11/Wayland/ALSA/Pulse/DBus/udev)
+          # Bundle non-core runtime .so dependencies (exclude glibc, libstdc++, libgcc, GL/X11/Wayland/ALSA/Pulse/DBus/udev/apparmor)
+          # Note: intentionally bundle libxkbfile.so.1 because minimal Linux/WSL2/Ubuntu 26.04 images omit it by default.
           python3 - <<'PYEOF'
           import os, re, shutil, subprocess
           from pathlib import Path
 
           EXCLUDE_RE = re.compile(
               r"^(linux-vdso|ld-linux|libc\.|libm\.|libpthread\.|libdl\.|librt\.|libresolv\.|"
-              r"libgcc_s\.|libstdc\+\+\.|libz\.|libexpat\.|libuuid\.|libsystemd\.|libdbus|"
+              r"libgcc_s\.|libstdc\+\+\.|libz\.|libexpat\.|libuuid\.|libsystemd\.|libdbus|libapparmor|"
               r"libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libdrm|libgbm|"
               r"libX11|libXext|libXau|libXdmcp|libXrender|libXrandr|libXcursor|libXi|libXfixes|"
-              r"libXinerama|libXss|libXxf86vm|libxkbfile|libxkbcommon|libxcb|"
+              r"libXinerama|libXss|libXxf86vm|libxkbcommon|libxcb|"
               r"libwayland|libasound|libpulse|libpipewire|libudev|libgpg-error|libgcrypt|"
               r"liblz4|liblzma|libzstd|libcap|libmount|libblkid|libselinux|libpcre|libffi|"
               r"libglib-2|libgobject-2|libgio-2|libfontconfig)"
