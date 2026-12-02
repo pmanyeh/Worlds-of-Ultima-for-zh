@@ -22,6 +22,34 @@ do
 done
 
 if [[ -n "$PY_BIN" && ( -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ) ]]; then
+    # Register bundled jf-openhuninn-2.1.ttf via local Fontconfig so minimal Linux/WSL2
+    # systems without CJK fonts installed still render crisp Traditional Chinese in Tk.
+    if [[ -f "$DIR/fonts/jf-openhuninn-2.1.ttf" ]]; then
+        mkdir -p "$DIR/local"
+        FC_CONF="$DIR/local/fontconfig.conf"
+        FC_FONT_DIR="$(printf '%s' "$DIR/fonts" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')"
+        cat >"$FC_CONF" <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <dir>${FC_FONT_DIR}</dir>
+  <alias>
+    <family>Microsoft JhengHei UI</family>
+    <prefer><family>jf-openhuninn-2.1</family></prefer>
+  </alias>
+  <alias>
+    <family>sans-serif</family>
+    <prefer><family>jf-openhuninn-2.1</family></prefer>
+  </alias>
+  <alias>
+    <family>DejaVu Sans</family>
+    <prefer><family>jf-openhuninn-2.1</family></prefer>
+  </alias>
+</fontconfig>
+EOF
+        export FONTCONFIG_FILE="$FC_CONF"
+    fi
     exec "$PY_BIN" "$DIR/tools/wou_launcher.py" "$@"
 fi
 

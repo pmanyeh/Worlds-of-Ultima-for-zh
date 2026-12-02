@@ -55,6 +55,7 @@ jobs:
             libsdl2-dev libfreetype-dev libpng-dev zlib1g-dev \
             libgl1-mesa-dev libglu1-mesa-dev \
             libasound2-dev libpulse-dev libx11-dev libxrandr-dev libxkbfile-dev \
+            libxft-dev libfontconfig1-dev \
             libncurses-dev xvfb
 
       - name: Run C++ core and Python unit tests on Linux
@@ -194,6 +195,46 @@ jobs:
             --platform linux-x64 \
             --output build/portable-python-linux-x64
 
+      - name: Rebuild Tk 9.0.4 with --enable-xft for Linux CJK launcher rendering
+        run: |
+          # python-build-standalone ships Linux Tk built without Xft (fontsystem=x11),
+          # which cannot render TTF/CJK fonts. Rebuild libtcl9tk9.0.so with --enable-xft
+          # and bundle libXft.so.2 so minimal distros/WSL2 render crisp CJK out of the box.
+          rm -rf build/tcltk9
+          mkdir -p build/tcltk9
+          git clone --depth 1 --branch core-9-0-4 https://github.com/tcltk/tcl.git build/tcltk9/tcl
+          git clone --depth 1 --branch core-9-0-4 https://github.com/tcltk/tk.git build/tcltk9/tk
+
+          PREFIX="$(pwd)/build/tcltk9/prefix"
+          (
+            cd build/tcltk9/tcl/unix
+            ./configure --prefix="$PREFIX" --enable-shared
+            make -j"$(nproc)" binaries
+            make install-binaries install-headers
+          )
+          (
+            cd build/tcltk9/tk/unix
+            ./configure --prefix="$PREFIX" --with-tcl="$PREFIX/lib" --enable-shared --enable-xft --disable-xss
+            make -j"$(nproc)" libtcl9tk9.0.so
+          )
+
+          PY_LIB="$(pwd)/build/portable-python-linux-x64/lib"
+          cp build/tcltk9/tk/unix/libtcl9tk9.0.so "$PY_LIB/libtcl9tk9.0.so"
+          strip --strip-unneeded "$PY_LIB/libtcl9tk9.0.so"
+          # Bundle libXft.so.2 (often absent on minimal Linux/WSL2 images)
+          XFT_SO="$(ldconfig -p | awk '/libXft\.so\.2 .*x86-64/{print $NF; exit}')"
+          if [[ -z "$XFT_SO" || ! -f "$XFT_SO" ]]; then
+            echo "ERROR: libXft.so.2 not found!" >&2
+            exit 1
+          fi
+          cp -L "$XFT_SO" "$PY_LIB/libXft.so.2"
+          chmod 755 "$PY_LIB/libtcl9tk9.0.so" "$PY_LIB/libXft.so.2"
+          patchelf --set-rpath '$ORIGIN' "$PY_LIB/libtcl9tk9.0.so"
+          patchelf --set-rpath '$ORIGIN' "$PY_LIB/libXft.so.2"
+          echo "=== ldd libtcl9tk9.0.so ==="
+          ldd "$PY_LIB/libtcl9tk9.0.so"
+          rm -rf build/tcltk9
+
       - name: Package out-of-the-box Linux x86_64 tar.gz & run Xvfb GUI smoke test
         env:
           VER: ${{ steps.meta.outputs.version }}
@@ -209,13 +250,18 @@ jobs:
           sha256sum "$ARCHIVE" | sed 's|dist/||' > "${ARCHIVE}.sha256"
           cat "${ARCHIVE}.sha256"
 
-          echo "=== Verify extracted portable Python & Tk GUI launcher under Xvfb ==="
+          echo "=== Verify extracted portable Python Xft fontsystem & Tk GUI launcher under Xvfb ==="
           rm -rf build/verify-untar
           mkdir -p build/verify-untar
           tar -xzf "$ARCHIVE" -C build/verify-untar
           PKG="build/verify-untar/Worlds-of-Ultima-zhTW-${VER}-linux-x64"
-          xvfb-run -a bash -c 'env -i HOME="$HOME" DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-}" PATH="/usr/bin:/bin" "$1/python/bin/python3" "$1/tools/wou_launcher.py" --headless-smoke' _ "$PKG"
-          echo "XVFB_LAUNCHER_SMOKE_OK"
+          xvfb-run -a bash -c '
+            env -i HOME="$HOME" DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-}" PATH="/usr/bin:/bin" \
+              "$1/python/bin/python3" -c "import tkinter as tk; r=tk.Tk(); r.withdraw(); fs=r.tk.call(\"tk::pkgconfig\",\"get\",\"fontsystem\"); print(\"TK_FONTSYSTEM=\", fs); assert fs == \"xft\", fs; r.destroy()"
+            env -i HOME="$HOME" DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-}" PATH="/usr/bin:/bin" \
+              bash "$1/開始遊玩_創世紀外傳繁中版.sh" --headless-smoke
+          ' _ "$PKG"
+          echo "XVFB_XFT_LAUNCHER_SMOKE_OK"
           rm -rf build/verify-untar
 
       - name: Upload Linux build artifact
