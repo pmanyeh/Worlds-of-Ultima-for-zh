@@ -10,6 +10,7 @@
 #include "../runtime/dosboxx/wou_zh_core.h"
 
 #include <cassert>
+#include <cstring>
 #include <iostream>
 #include <sstream>
 

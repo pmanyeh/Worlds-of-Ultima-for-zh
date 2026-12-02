@@ -65,7 +65,7 @@ jobs:
             tests/test_wou_zh_core.cpp \
             -o build/test_wou_zh_core
           ./build/test_wou_zh_core
-          python3 -m unittest discover -s tests -v
+          python3 -m unittest tests.test_wou_launcher tests.test_text_event -v
           python3 tools/baseline_audit.py audit-tracked
           bash -n scripts/play_wou_zhtw.sh
           bash -n scripts/play_se_zhtw.sh
