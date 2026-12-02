@@ -1,143 +1,120 @@
 # Worlds of Ultima 繁體中文化專案 — 換機與跨階段交接文件（Handoff）
 
-> **更新日期**：2026-11-27  
-> **版本階段**：`P5 (v1.0.0-beta.1)` — 持續實機通關測試與細節打磨中  
-> **最新 Commit**：`8c22f74`（工作樹乾淨；修補版 `dosbox-x.exe` 已同步編譯至最新）  
+> **更新日期**：2026-11-30  
+> **版本階段**：`P5 (v1.0.0-beta.1 / 雙平台開箱包 v1.0.1)` — Windows x64 與 macOS arm64 雙平台公開測試版已上架，持續實機通關潤稿中  
+> **最新程式碼 Commit**：`9776ed8`（工作樹同步至 `origin/master`；本機 `build/dosbox-x-wou/bin/x64/Release/dosbox-x.exe` 已以最新補丁重編並通過防呆驗證）  
 > **架構原則（已鎖定 Route A）**：GOG 原版 4 支 DOS 執行檔（`SAVAGE.EXE`、`SE/GAME.EXE`、`MARTIAN.EXE`、`MD/GAME.EXE`）**0 位元組修改**，完全透過已修補之 DOSBox-X 原生語意掛鉤（`runtime/dosboxx/wou_zh_dosbox.cpp`）與 FreeType 高解析度字層合成顯示。
 
 ---
 
 ## 1. 目前已完成項目摘要
 
-### A. 現代化 Ultima VII 風格滑鼠操作（`control_scheme=u7`，SE／MD 共用，預設啟用）
-- **右鍵（RMB）**：地圖移動；當處於目標選取或指令等待狀態時直接取消（`Esc`）。
-- **左鍵單擊（LMB）**：於地圖與右側裝備／背包格位執行「察看（Look）」（220ms 判別視窗）；所有 UI 按鈕、頭像、隊伍列與紅色關鍵字維持 0ms 原生點擊。
-- **左鍵雙擊**：
-  - 地圖上智慧判定：友善活著的 NPC →「交談（Talk）」；門、物件、敵對生物 →「使用（Use）」（絕不自動觸發攻擊）。
-  - 背包 4×4 格位智慧判定：食物／藥草／書籍／工具等非裝備且非容器物品 → 直接「使用（Use）」；武器、防具、容器與紙娃娃格位 → 原生裝備／卸下／開啟。
-- **自動走近目標（`U7ActStage::AutoWalk`）**：非戰鬥狀態下雙擊或拾取／移動較遠目標時，自動走近再執行動作（附青色目標格框、卡住偵測、點擊或 `Esc` 即時取消）。
-- **左鍵拖曳**：
-  - 地圖 → 地圖：移動（Move）。
-  - 地圖 → 主角格 `(5,5)` 或右側面板：拾取（Get）。
-  - 地圖 → 夥伴（地圖上或已開啟之夥伴背包）：「交給夥伴」（暫切獨行模式 → 自動走近拾取 → 驗證還原 `SoloMember` 回隊伍模式；取消亦保證還原）。
-  - 背包 → 地圖上夥伴：「交給夥伴（Move）」。
-  - 夥伴或主角背包 → 地圖地面：「丟棄至此」（透過 HUD 丟棄鈕保留夥伴 `StatusMember` 目標）。
-  - 背包內／背包間：整理移動（Move）。
+### A. 現代化操控與介面系統（SE／MD 共用，皆可於啟動器或遊戲內 `Esc` 選單獨立開關）
+- **Ultima VII 現代滑鼠（`control_scheme=u7`，預設啟用）**：
+  - 右鍵按住八方向移動（等待選目標／指令狀態時右鍵取消）；左鍵單擊開啟浮動互動選單／察看（220ms 判別視窗，UI 按鈕與紅字關鍵詞 0ms 原生點擊）；左鍵雙擊智慧交談／使用／裝備；左鍵拖曳移動、拾取、交給夥伴與丟棄；非戰鬥狀態自動走近目標（`U7ActStage::AutoWalk`）。
+- **完整鍵盤導覽與戰鬥輔助**：
+  - 原地轉向、`E` 鍵正前方互動選單、遠程瞄準自動鎖定（`A` 鎖定最近目標、`Q`/`[`/`]` 循環切換）、戰鬥血條與跳字（`combat_hud`）、一鍵真實消耗治療（`H` / 手把 `RT`，SE 消耗布條、MD 消耗含氧氣瓶，`quick_heal`）。
+- **原生手把完整支援（`gamepad_enabled`）**：
+  - Windows 採原生 **XInput**（`xinput1_4.dll` 等動態載入，見 `WOU_ZH_TickGamepad()`），macOS 採原生 **SDL2 GameController**，支援左搖桿／十字鍵移動、右搖桿＋`R3` 虛擬游標、對話／日誌捲動與 DOS 原生詢問提示輔助。
+- **高解析現代化視窗與 HUD 疊層**：
+  - **`Esc` 整合系統選單**：內建 6+2 多槽存讀檔管理、遊戲內即時設定與 5 分頁操作說明（含即時顯示 XInput／手把連線狀態）。
+  - **雙窗格背包與容器清單（`I`）**（含巢狀背包展開、`Backspace` 返回上一層與一鍵「全部拿取 `A`」）、**雙窗格隊友交換視窗（`G`）**、**全隊狀態與戰鬥 AI 切換（`P`）**。
+  - **物品懸停提示框與屬性檢視（`hover_tooltip`）**：即時顯示傷害、射程、防禦 AC、MD 保暖度與剩餘彈藥數。
+  - **戰爭迷霧互動探索地圖（`Tab`）**（支援地表／B1–B5 與縮放平移）、**自動化冒險日誌（`J`）**（依 NPC 歸檔繁中對話與線索）、**統一底部智慧線索列**與對話數量選擇列。
 
-### B. SE《洪荒帝國》實機打磨
-- **翻譯與文本清理**：
-  - 全面交叉驗證 `SE/TALK.LZC`、`OBJLIST` 與 `talk.c`/`gfx.c` 全部 68 名具名角色與 59 個部族隨機村民名，修正男性村民偏女性化譯名：`Kolia` → `科力亞`、`Filamai` → `費拉邁`、`Skefon` → `斯凱馮`、`Nimar` → `尼馬爾`、`Fiehn` → `費恩`。
-  - 修復察看物品多出 `%d`、補譯 `To `／`Location: `／方向詞、消除英文冠詞（`a`/`an`/`the`/`some`）與搜尋列連接詞（`, ` → `、`、` and ` → `與`）。
-- **右下角訊息框（Window 3）互動與提示**：
-  - 補上數量詢問（`數量(Enter全選)：`）、休息詢問（`日出嗎？(Y/N)`、`日落嗎？(Y/N)`、`休息幾小時(1-9)？`）與存／讀／離（`儲存進度？(Y/N)`、`讀取進度？(Y/N)`、`離開遊戲？(Y/N)`）提示。
-  - 新增 `CON_EchoChar` 即時數字與 Backspace 回顯及閃爍游標。
-- **隊伍清單排版**：所有隊伍成員（含玩家自訂名稱）改為高解析字型統一靠左對齊，並與右側 HP 數字對齊同一水平列。
-- **Window 1 滑鼠懸停無殘影（Commit `8c22f74`，SE／MD 共用修正）**：於 `CON_DrawCharCb` 抑制 `CON_printf` 無換行標籤（如 `RANGE`/`CMND`/`CLOSE`/`E:`/`I:`/`HP:`）延遲刷新至 VGA 的底層英文字元，並強化 `RestoreMouseCursorOverRect32()` 邊緣檢查，避免按鈕深色邊框誤判為游標本體而滲出舊英文字母頂部像素。
+### B. SE《洪荒帝國》與 MD《火星之旅》文本與畫面打磨
+- **文本覆蓋率 100.0%**：SE 可顯示文本 **3,676 / 3,676**、MD 可顯示文本 **5,491 / 5,491**（含全 31 本書籍、中後期過場字幕與 SE UI 字串 `0d22c5c`）。
+- **1990/1991 台灣軟體世界原版手冊權威校對**（`eb8ed14`、`87f02d2`）：SE 定名《洪荒帝國》、`moonstone` → 月之石、`Eodon` → 伊歐登、`Dr. Rafkin` → 瑞弗金、三大圖騰 → 海路茲／阿法茲／摩塔茲；MD 定名《火星之旅》；舊譯名皆入 `authority_glossary.json` 的 `avoid` 與 `aliases_zh`。
+- **畫面與排版修正**：
+  - SE／MD 共用 Window 1 滑鼠懸停無殘影修正（`8c22f74`）：抑制延遲刷新英文字元並強化游標邊緣還原。
+  - MD 標題主選單高解析繁中覆層（`MDMENU.LZC`，保留原版金色雕花邊框並修正返回選單字幕殘留 `22f441c`）、Intro 6 張金色默片字幕卡、佛洛伊德創角問答 `$P` 動態替換與折行修正、黃銅拉桿直式中文與游標還原。
 
-### C. MD《火星之旅》實機打磨
-- **標題主選單高解析繁中覆層（`MDMENU.LZC`，Commit `a8d31ba` + `22f441c`）**：
-  - 掛鉤 `LoadLzc("mdmenu.lzc", 0)` 與 `FadeOut()`（`0x05C5`），僅覆蓋內側英文文字區（`x=60..258`），**100% 保留原版金色維多利亞雕花括號與上下雙橫線**，顯示 `觀看開場動畫`、`建立新角色`、`繼續冒險`、`關於《火星之旅》`，支援鍵盤與滑鼠點擊及淡入零閃爍。
-  - 修正中斷「關於《火星之旅》」製作人員字幕（`ScrollCredits()`）返回主選單時殘留舊字幕並遮斷中文選單的問題（載入 `mdmenu.lzc` 與場景切換時清空 `launcher_captions`）；另已由 `SRC_S/main.c` 確認 SE《洪荒帝國》無此問題。
-- **Intro 開場 6 張金色默片字幕卡（`CREDITS.LZC[0..5]`）中文化**：
-  - 掛鉤 `MARTIAN.EXE` 的 `LoadLzc`（`0x04FE:0x0197`），只覆蓋文字區純黑背景、完整保留復古棕褐相框插畫。
-  - 自動載入系統復古襯線中文字型（Windows 依序探測 `%SystemRoot%\Fonts\NotoSerifTC-VF.ttf` 粗體 `wght=700` → `kaiu.ttf` → `mingliu.ttc`，無則回退主字型，亦可由環境變數 `WOU_ZH_TITLE_FONT` 指定），搭配暖金漸層＋深棕立體陰影。
-  - 針對 `MARTIAN.EXE` 256 色掃描轉場（`0x0cb7:0x0001`）實作兩階段偵測：載入後第一幀即刻覆蓋顯示中文、下段動畫載入後自然退場。
-- **佛洛伊德創角問答（`SCENETXT[5]`）修正**：
-  - 修正 `PrintText` 換行寬度計算，長句正確折行置中不再超出右邊界。
-  - 新增動態 `$P` 玩家名稱擷取與範本回填（完整覆蓋全部 7 句含 `$P` 台詞）。
-  - 修正垂直區間清除邏輯：換句必先清除舊字幕防止中英重疊，同時保留 `y=160` 詢問姓名提問不被 `y=184` 黃色游標清除。
-- **遊戲內介面修正**：
-  - 黃銅拉桿中文標籤後加入 8 連通軟體游標還原，確保放大鏡／準星游標永遠浮在中文標籤最上層且不露底層英文字。
-  - 隊伍清單人名（含玩家名稱）統一靠左對齊且與右側 HP 數字排在同一水平列；角色狀態／背包標題列精準置中。
-
-### D. 統一啟動頁面、雙作獨立設定頁、密技開關與原版手冊權威校對（Commit `eb8ed14`..`22f441c`，全數已提交）
-- **統一啟動器 GUI（`tools/wou_launcher.py` + `scripts/launch_wou_zhtw.bat`）**：
-  - 參考《地下創世紀》繁中版黑金雙卡首頁風格，並排顯示《創世紀外傳：洪荒帝國》（SE）與《創世紀外傳 2：火星之旅》（MD），已修正高 DPI 下橫幅裁切與雙卡片等高對齊，顯示 SHA-256 驗證狀態、設定摘要與一鍵啟動（遊玩時自動隱藏、結束自動返回）。
-  - **SE / MD 各自獨立設定頁**（持久化於 gitignored `config/user_settings.json` schema v2，向下相容 v1）：
-    - 遊戲路徑瀏覽與即時 SHA-256 驗證、TTF/OTF/TTC 字型選擇＋**即時中文預覽**（MD 另含開場金色字幕卡字型）。
-    - 語言模式（繁中／原版英文）、視窗倍率（2×–5×）、全螢幕、高解析 HUD 中文標籤開關。
-    - 滑鼠模式（U7 現代／經典 1990）與細粒度功能開關：**滑鼠左鍵拖曳物件**（`WOU_ZH_U7_DRAG`）、**自動走近開門與互動**（`WOU_ZH_U7_AUTOWALK`）、**左鍵雙擊智慧交談／使用／裝備**（`WOU_ZH_U7_DBLCLICK`）、啟動自動關閉中文輸入法（`WOU_ZH_DISABLE_IME`）。
-    - 略過官方主選單（`-DirectGame`）、啟動前自動備份存檔（`-BackupSaves`）、一鍵開啟存檔資料夾。
-    - **密技與除錯（預設全部關閉）**：原版官方密技模式（`WOU_ZH_CHEAT_DEBUG_KEYS`，自動設 `TalkFlags[1] |= 0x40` 解鎖 `Alt+2xx` 與 SE 特里奧洛 `cheat` 選單）、全隊無敵（`WOU_ZH_CHEAT_GOD_MODE`）、穿牆模式（`WOU_ZH_CHEAT_NOCLIP`），並附該作專屬熱鍵速查表。
-  - 已同步 `runtime/dosboxx/wou_zh_dosbox.cpp` 至 `build/dosbox-x-wou` 並以 MSBuild Release x64 重編 `dosbox-x.exe`（Exit 0）。
-- **1990/1991 台灣軟體世界原版手冊權威校對**：
-  - SE（`eb8ed14`）：`The Savage Empire` → **洪荒帝國**、`moonstone` → **月之石**（U6–U9 統一）、`Eodon` → **伊歐登**、`Dr. Rafkin` → **瑞弗金**、三大圖騰 → **海路茲 / 阿法茲 / 摩塔茲**；`Shaman` 維持「薩滿」。
-  - MD（`87f02d2`）：`Martian Dreams` → **火星之旅**；歷史人物、天文地名與科幻核心詞維持現行 T3/T4 標準。
-  - 舊譯名均已加入 `authority_glossary.json` 的 `avoid` 清單（防混用）與 `aliases_zh`（支援新舊中文輸入）。
-- **腳本與單元測試**：
-  - `scripts/play_wou_zhtw.ps1` 維持純 ASCII（CP950 安全），支援 v2 雙作獨立設定、新 U7 與密技環境變數、本機已驗證隔離工作副本離線啟動，並以 `[object]` + `ConvertTo-WouBool` 修正 PowerShell 5.1 `-File` 布林參數綁定（`1d4b964`）。
-  - 新增 `tests/test_wou_launcher.py`；目前 Python 單元測試 **14 / 14 PASS**、C++ 核心測試 **6 / 6 PASS**、無頭啟動器測試與 `audit-tracked`（87 檔）全數通過。
+### C. 雙平台開箱即玩包、免安裝 Python 3.12 啟動器與 CI（`dd161b3`..`9776ed8`）
+- **統一圖形化啟動器（`tools/wou_launcher.py`）**：
+  - 黑金雙卡首頁（SE／MD 並排）、各作獨立設定頁（`config/user_settings.json` schema v2）、GOG SHA-256 自動核驗、一鍵「備份並重設為乾淨初始存檔」、全套現代化功能與原版密技開關。
+- **macOS Apple Silicon（arm64）移植與 PR #1 合併（`dd161b3`、`a339094`、`508c7a3`）**：
+  - `.github/workflows/build-macos.yml`（`macos-15` runner）：編譯 DOSBox-X 內建靜態原生 SDL 2.x + FreeType，`dylibbundler` 封裝相依 `.dylib` 與 ad-hoc 簽章，並支援可選 `release_tag` 上傳至統一 Release 頁。
+  - 自動偵測 `/Applications/*.app` 與 `~/Applications/*.app` 內的 GOG macOS 版 `Contents/Resources/game/{SAVAGE,MARTIAN}`（兼容尾斜線與大小寫敏感 APFS）；無 Tk 時自動退回終端機選單並以 Finder 對話框選取遊戲目錄（寫入 `config/local.json` 前先驗證含遊戲子目錄）。
+- **零依賴免安裝 Python 3.12 + Tk 內嵌（`7399c70`、`e40a6f2`）**：
+  - 新增 `tools/fetch_portable_python.py`，入口腳本（`scripts/launch_wou_zhtw.bat`、`開始遊玩_創世紀外傳繁中版.command`、`scripts/play_wou_zhtw.sh`）優先使用壓縮包內 `python/`，開發者 `git clone` 時自動回退系統 Python。
+  - **Windows x64**：改由 `python.org` 官方 3.12.10 `amd64` 5 個 PSF 數位簽章 MSI（`core`、`exe`、`lib`、`tcltk`、`ucrt`，全部鎖定 SHA-256）以 `msiexec /a` 純解壓提取，移除未簽章 `tix84.dll` 與 `nmakehlp.exe`，並強制執行 `Get-AuthenticodeSignature` 驗證（**78 / 78 支 `.exe`/`.dll`/`.pyd` 均為 Valid 官方簽章**）；已於乾淨 Windows 實機驗證**不再被 Windows Defender 病毒防護攔截**。
+  - **macOS arm64**：CI 自動下載 SHA-256 驗證之 `python-build-standalone` 3.12.16 並安裝 Pillow，對所有二進位／`.dylib`／`.so` 執行 ad-hoc `codesign`，解壓後以 `env -i PATH=/usr/bin:/bin` 實測載入 `tkinter` 與 `PIL.ImageFont`。
+- **Stale Binary 防呆機制（`9776ed8`）**：
+  - `tools/package_release.py` 打包前強制驗證 `dosbox-x` 內含 `WOU_ZH_ENABLED` 與 `WOU_ZH_GAMEPAD` 標記，且檔案 mtime 不得早於 `runtime/dosboxx/wou_zh*` 原始檔，防止跨機拉碼後誤包舊版二進位檔。
+- **目前 GitHub Release 頁已上架資產（[`v1.0.0-beta.1` Release](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1)）**：
+  - `Worlds-of-Ultima-zhTW-v1.0.1-win64.zip`（28.3 MB，SHA-256 `8c5e3a02c5f8...`）：最新重編 `dosbox-x.exe`（含 XInput 手把）＋100% PSF 官方簽章 Python 3.12.10/Tk＋粉圓字型＋雙作翻譯包。
+  - `Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip`（39.2 MB，SHA-256 `0d5d2fdd7e36...`，CI Run `#46273866452`）：靜態 SDL2 `dosbox-x`＋免安裝 Python 3.12.16/Tk/Pillow＋粉圓字型＋雙作翻譯包。
+  - `README.md` 與 `docs/RELEASE_NOTES_v1.0.0-beta.1.md` 已附上 8 張實機展示截圖並同步最新 `v1.0.1` 檔名與雙平台操作教學。
 
 ---
 
 ## 2. 換新電腦後如何接續環境
 
-### 必要前置準備（這些檔案在 `.gitignore` 中，不會隨 Git 同步）
-1. **Clone 專案**：
+### 必要前置準備（位於 `.gitignore`，不會隨 Git 同步）
+1. **Clone 或同步專案**：
    ```powershell
    git clone https://github.com/pmanyeh/Worlds-of-Ultima-for-zh.git
    cd Worlds-of-Ultima-for-zh
    ```
 2. **準備未入版控的本機資產**：
-   - GOG 原版 *The Savage Empire* 與 *Martian Dreams* 安裝目錄（**不修改原版任何檔案**）。
-   - 繁體中文字型檔（建議 `jf-openhuninn-2.1.ttf`，SIL OFL 1.1；MD Intro 標題卡會自動選用 Windows 內建 `NotoSerifTC-VF.ttf`／`kaiu.ttf`／`mingliu.ttc`）。
-   - 建立 `config/local.json`（複製 `config/local.example.json` 並填入新電腦實際路徑）：
-     - `gog_se_dir`、`gog_md_dir`、`font_path`、`dosbox_x_exe`、`dosbox_x_python`（可選）。
-   - （選用）複製 `config/user_settings.example.json` 為 `config/user_settings.json` 自訂視窗倍率、操作模式等。
-   - （選用，延續進度）從舊電腦複製 `local/play/se/SAVAGE/SAVEGAME/` 與 `local/play/md/MARTIAN/SAVEGAME/`。
-3. **取得或重編修補版 `dosbox-x.exe`**：
-   - **最快方式**：直接從舊電腦複製 `build/dosbox-x-wou/bin/x64/Release/dosbox-x.exe`（與同目錄必要 DLL）到新電腦對應位置並在 `config/local.json` 設定 `dosbox_x_exe`。
-   - **從原始碼重編**（需 Visual Studio 2022/2026 C++ Desktop 工具組 + DOSBox-X 原始碼樹置於 `build/dosbox-x-wou`）：
-     1. 套用掛鉤補丁：`python runtime/dosboxx/apply_patch.py --dosbox-dir build/dosbox-x-wou`
-     2. 若僅修改 `runtime/dosboxx/wou_zh_dosbox.cpp`，同步複製到 `build/dosbox-x-wou/src/misc/wou_zh_dosbox.cpp`（注意該處是複本，非符號連結）。
-     3. 先確認無執行中的 `dosbox-x.exe`，再用 MSBuild 建置：
-        ```powershell
-        $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
-        & $msbuild "build\dosbox-x-wou\vs\dosbox-x.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /p:BuildProjectReferences=false /m /v:minimal
-        ```
-        *(若新電腦為 VS 2022，將 `PlatformToolset` 改為 `v143` 即可。)*
+   - GOG 原版 *The Savage Empire* 與 *Martian Dreams*（**不修改原版任何檔案**）。
+   - 繁體中文字型檔（`fonts/jf-openhuninn-2.1.ttf`，SIL OFL 1.1）。
+   - 複製 `config/local.example.json` 為 `config/local.json`，填入該電腦實際路徑（`gog_se_dir`、`gog_md_dir`、`font_path`、`dosbox_x_exe`）。
+   - （選用）延續存檔進度：複製 `local/play/se/SAVAGE/SAVEGAME/` 與 `local/play/md/MARTIAN/SAVEGAME/`。
+3. **重編修補版 Windows `dosbox-x.exe`**（需 Visual Studio 2022/2026 C++ Desktop 工具組＋DOSBox-X 原始碼樹於 `build/dosbox-x-wou`）：
+   ```powershell
+   # 1. 冪等同步最新 runtime/dosboxx/* 並套用補丁
+   python runtime/dosboxx/apply_patch.py build/dosbox-x-wou
 
-### 常用建置與驗證指令
+   # 2. 先確認沒有執行中的 dosbox-x.exe，再以 MSBuild 建置（VS 2026 用 v145；VS 2022 用 v143）
+   $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+   & $msbuild "build\dosbox-x-wou\vs\dosbox-x.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+   ```
+
+### 常用開發、驗證與發版指令
 ```powershell
 # 1. 重建 SE / MD 翻譯包與 manifest.json（修改 translations/*.woupack 後執行，免重編 C++）
 python -m tools.wou build --game all
-
-# 2. 翻譯品質與字型缺字檢查（應為 0 errors）
 python -m tools.wou lint --game all
 
-# 3. 單元測試（Python 14/14 + C++ 6/6）
+# 2. 單元測試與受版控檔案合規稽核（每次 commit 前必跑）
 python -m unittest discover -s tests -v
-.\build\test_wou_zh_core.exe
-
-# 4. 受版控檔案邊界稽核（每次 commit 前必跑）
 python tools/baseline_audit.py audit-tracked
 
-# 5. 一鍵啟動實測（統一啟動頁與個別設定）
-.\scripts\launch_wou_zhtw.bat
-.\scripts\play_se_zhtw.bat
-.\scripts\play_md_zhtw.bat
+# 3. 準備 Windows 官方 PSF 簽章免安裝 Python 並打包開箱即玩 ZIP
+python tools/fetch_portable_python.py --platform win64 --output build/portable-python-win64
+python tools/package_release.py --version v1.0.1 --out-of-the-box --platform win64 --python-dir build/portable-python-win64
+
+# 4. 觸發 macOS Apple Silicon CI 建置並上架至統一 Release 頁
+gh workflow run build-macos.yml --ref master -f version=v1.0.1 -f release_tag=v1.0.0-beta.1 -f publish_release=true
+
+# 5. 啟動圖形化首頁實測
+.\開始遊玩_創世紀外傳繁中版.bat
 ```
 
 ---
 
-## 3. 下一步待驗證與待辦清單（新對話 Session 接續重點）
+## 3. 下一步待驗證與待辦清單（新 Session 接續重點）
 
-1. **驗證最新修正與啟動器體驗**：
-   - 透過 `.\scripts\launch_wou_zhtw.bat` 啟動《火星之旅》（MD），確認點進「關於《火星之旅》」並中途按鍵返回後，中文主選單乾淨還原且無製作人員字幕殘留（`22f441c`）。
-   - 實測各項新設定頁開關（特別是密技開關：官方 `Alt+2xx`／SE 特里奧洛 `cheat` 選單、全隊無敵、穿牆，以及 U7 拖曳／自動走近／雙擊開關）。
-2. **繼續《火星之旅》（MD）與《洪荒帝國》（SE）實機連續通關測試**：
-   - MD：Intro 6 張金色字幕卡零延遲效果、太空艙內對話、撬開艙門、裝備防寒衣物、氧氣／燃料操作、背包雙擊「使用」與拖曳交換、書籍閱讀（`MDTEXT.LZC`）、火星莓果心靈天賦圖示與左對齊隊伍清單是否重疊，以及夢境世界流程。
-   - SE：確認啟動主選單「關於《洪荒帝國》」及遊戲內《洪荒帝國》／伊歐登／月之石／瑞弗金／海路茲／阿法茲／摩塔茲新譯名，並持續中後期任務與部族對話測試。
-   - 記錄任何未翻 UI 字串、排版裁切、U7 滑鼠互動異常或名詞潤飾建議。
-3. **可選翻譯微調（等待人類確認）**：
-   - SE 具名／部族男性 NPC 偏柔字元候補：`Larrifin`（拉里芬，出現 32 次）、`Wamap`（瓦瑪普，11 次）、`Mawalan`（馬瓦蘭）— 目前維持原譯，待實玩決定是否微調。
-4. **收尾與發版**：
-   - 兩作實機測試穩定後，重新執行 `tools/p2_verify.py`、`tools/p2_regression_test.py`、`tools/package_release.py`（注意納入 `tools/wou_launcher.py` 與 `scripts/launch_wou_zhtw.bat`）更新正式版發佈封包與 `docs/RELEASE_CHECKLIST.md`。
+1. **MSI Claw 掌機實機驗證最新 Windows `v1.0.1`（SHA-256 `8c5e3a02c5f8...`）**：
+   - 重新下載覆蓋最新包（含重編後之 `dosbox-x.exe`），進遊戲後於 MSI Claw Quick Settings 切至 **Gamepad Mode**，按 **Start** 確認「操作說明 → 手把」顯示 `已偵測到 XInput 控制器（隨插即玩）`。
+   - 若多虛擬手把環境下仍出現無反應（例如某虛擬手把佔住 XInput slot 0 但無輸入），可強化 `runtime/dosboxx/wou_zh_dosbox.cpp` 中 `WOU_ZH_TickGamepad()` 的 slot 選擇邏輯：每幀掃描 slot 0..3，優先切換至有實際按鍵／搖桿輸入的 slot。
+2. **macOS Apple Silicon 實機驗證最新 `v1.0.1`（SHA-256 `0d5d2fdd7e36...`）**：
+   - 確認未裝 Python / Homebrew 的 Mac 雙擊 `開始遊玩_創世紀外傳繁中版.command` 後，直接透過包內 `python/bin/python3` 開啟圖形啟動頁與即時字型預覽，且自動偵測 `/Applications/*.app` 與 SDL2 手把運作正常。
+3. **雙作完整通關測試與翻譯潤稿（邁向 `v1.0.0` 正式版）**：
+   - 持續 SE《洪荒帝國》與 MD《火星之旅》全支線實機遊玩，記錄未翻 UI、排版裁切、滑鼠／手把互動異常或名詞潤飾建議。
+   - SE 具名／部族男性 NPC 譯名候補待實玩決定：`Larrifin`（拉里芬）、`Wamap`（瓦瑪普）、`Mawalan`（馬瓦蘭）。
+4. **可選後續增強**：
+   - Windows 版目前為維持 100% PSF 簽章未內附未簽章 Pillow `.pyd`；若希望設定頁預覽框直接呈現使用者所選 TTF 外觀，可研究以 Windows 原生 `gdi32.AddFontResourceExW(..., FR_PRIVATE, 0)` 載入字型給 Tk Label 顯示。
+   - Linux / Steam Deck 相容性實測。
 
 ---
 
 ## 4. 開發踩坑備忘（給下一位 Agent／開發者）
-- **嚴守授權與路徑邊界**：不可在任何 Git 受版控檔案硬編私人絕對路徑，不可將 GOG 原版檔、私本存檔、截圖、反編譯碼（`upstream/`、`private/`、`local/`、`evidence/`、`build/`）提交入庫。
-- **啟動腳本純 ASCII 與 `-File` 布林陷阱**：`scripts/play_wou_zhtw.ps1` 不可包含任何非 ASCII 字元（CP950 安全）；且 PowerShell 5.1 以 `-File` 由外部程式呼叫時一律傳入字串，因此布林開關必須宣告為 `[object]` 並經 `ConvertTo-WouBool` 轉換，不可改回 `[bool]`。
-- **修改 `wou_zh_dosbox.cpp` 必同步**：受版控檔案位於 `runtime/dosboxx/wou_zh_dosbox.cpp`，建置前必須覆蓋複製到 `build/dosbox-x-wou/src/misc/wou_zh_dosbox.cpp`，且先確認無執行中的 `dosbox-x.exe`。
-- **遊戲內存讀檔快捷鍵**：`Ctrl+S` 存檔、`Ctrl+R` 讀檔、`Ctrl+Q` / `Alt+X` 離開（原版單槽存檔，可用 DOSBox-X 選單 Save State 或啟動器 `-BackupSaves` 多槽備份）。
+
+- **嚴守授權與資產邊界**：不可在 Git 受版控檔案硬編私人絕對路徑，不可將 GOG 原版檔、私本存檔、反編譯碼、建置輸出（`upstream/`、`private/`、`local/`、`evidence/`、`build/`、`dist/`）提交入庫；每次提交前必跑 `python tools/baseline_audit.py audit-tracked`。
+- **換機或 `git pull` 後必先同步補丁並重編 `dosbox-x.exe`**：`build/dosbox-x-wou/` 不在 Git 版控內；打包前務必執行 `python runtime/dosboxx/apply_patch.py build/dosbox-x-wou` 並重新編譯（`package_release.py` 現已內建 `verify_dosbox_binary()` 防呆攔截過期或未補丁之執行檔）。
+- **Windows 免安裝 Python 必須維持官方 PSF 簽章來源**：`python-build-standalone` 的 Windows `pythonw.exe` 為 `NotSigned`，在乾淨 Windows 上會被 Windows Defender 病毒防護攔截；務必維持 `tools/fetch_portable_python.py --platform win64` 由 `python.org` 官方 MSI 提取並通過全數二進位 `Get-AuthenticodeSignature` 檢查的流程。
+- **PowerShell 5.1 純 ASCII 與 `-File` 布林陷阱**：`scripts/play_wou_zhtw.ps1` 不可包含任何非 ASCII 字元（CP950 安全）；布林開關必須維持 `[object]` 並經 `ConvertTo-WouBool` 轉換，不可改回 `[bool]`。
+- **macOS ZIP 權限與 symlink 保留**：macOS 發行壓縮包必須由 `tools/package_release.py` 產出（`_write_zip_entry` 會寫入 Unix `0o100755` 執行權限與 `0o120777` symlink），切勿用一般 GUI 壓縮工具在 Windows 上重壓，否則會破壞 macOS `python/bin/python3` 與 `.dylib` 連結。
+- **遊戲內存讀檔快捷鍵**：原版快捷鍵為 `Ctrl+S` 存檔、`Ctrl+R` 讀檔、`Ctrl+Q` / `Alt+X` 離開；亦可按 `Esc`（手把 `Start`）使用內建 6+2 多槽存讀檔管理。
