@@ -214,6 +214,18 @@ class TestWouLauncherSettings(unittest.TestCase):
                 Path("/Applications/Savage Empire.app") / "Contents" / "Resources" / "game",
             )
 
+    def test_linux_launch_command_uses_posix_play_script(self) -> None:
+        cfg = dict(wl.DEFAULT_GAME_SETTINGS)
+        cfg["game_dir"] = "/home/user/GOG Games/The Savage Empire"
+        cfg["scale"] = "4x"
+        cfg["gamepad_enabled"] = True
+        cmd = wl.build_launch_command("se", cfg, platform="linux")
+        self.assertEqual(cmd[0], "bash")
+        self.assertTrue(cmd[1].endswith("play_wou_zhtw.sh"))
+        self.assertIn("--game", cmd)
+        self.assertIn("--game-dir", cmd)
+        self.assertEqual(cmd[cmd.index("--game-dir") + 1], "/home/user/GOG Games/The Savage Empire")
+
 
 if __name__ == "__main__":
     unittest.main()

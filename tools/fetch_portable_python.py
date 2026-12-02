@@ -36,16 +36,27 @@ WIN_OFFICIAL_MSIS: tuple[tuple[str, str], ...] = (
     ("ucrt.msi", "d5e66901416db2a5709bdfb9a7da7c511a68d490c0b6029e06b6b4091ced9616"),
 )
 
-MACOS_PBS_RELEASE = "20261124"
-MACOS_PBS_VERSION = "3.12.16"
-MACOS_PBS_ARCHIVE = {
-    "filename": f"cpython-{MACOS_PBS_VERSION}+{MACOS_PBS_RELEASE}-aarch64-apple-darwin-install_only_stripped.tar.gz",
-    "url": (
-        f"https://github.com/astral-sh/python-build-standalone/releases/download/"
-        f"{MACOS_PBS_RELEASE}/"
-        f"cpython-{MACOS_PBS_VERSION}%2B{MACOS_PBS_RELEASE}-aarch64-apple-darwin-install_only_stripped.tar.gz"
-    ),
-    "sha256": "9d6d9d0d85feda3f9cb4eb3e048f0fed21ed280feda087927eaa4fbc7124826f",
+PBS_RELEASE = "20261124"
+PBS_VERSION = "3.12.16"
+PBS_ARCHIVES: dict[str, dict[str, str]] = {
+    "macos-arm64": {
+        "filename": f"cpython-{PBS_VERSION}+{PBS_RELEASE}-aarch64-apple-darwin-install_only_stripped.tar.gz",
+        "url": (
+            f"https://github.com/astral-sh/python-build-standalone/releases/download/"
+            f"{PBS_RELEASE}/"
+            f"cpython-{PBS_VERSION}%2B{PBS_RELEASE}-aarch64-apple-darwin-install_only_stripped.tar.gz"
+        ),
+        "sha256": "9d6d9d0d85feda3f9cb4eb3e048f0fed21ed280feda087927eaa4fbc7124826f",
+    },
+    "linux-x64": {
+        "filename": f"cpython-{PBS_VERSION}+{PBS_RELEASE}-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "url": (
+            f"https://github.com/astral-sh/python-build-standalone/releases/download/"
+            f"{PBS_RELEASE}/"
+            f"cpython-{PBS_VERSION}%2B{PBS_RELEASE}-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+        ),
+        "sha256": "7e1adaea26c959d13aa1120be1ae62a1ea1bb52adcb382679fffe9217e22adff",
+    },
 }
 
 # Standard-library subpackages and files never needed by wou_launcher.py or play_wou_zhtw.sh.
@@ -90,16 +101,17 @@ Upstream components & licenses:
 - Tcl/Tk: Tcl/Tk License (BSD-style)
   https://www.tcl-lang.org/software/tcltk/license.html
 """
-    return f"""Bundled Portable Python Runtime Notices (macOS arm64)
+    plat_label = "macOS arm64" if platform == "macos-arm64" else "Linux x86_64"
+    return f"""Bundled Portable Python Runtime Notices ({plat_label})
 =====================================================
 
-This directory contains a trimmed, redistributable CPython {MACOS_PBS_VERSION} runtime
-sourced from astral-sh/python-build-standalone (release {MACOS_PBS_RELEASE}), bundled so
+This directory contains a trimmed, redistributable CPython {PBS_VERSION} runtime
+sourced from astral-sh/python-build-standalone (release {PBS_RELEASE}), bundled so
 the Worlds of Ultima Traditional Chinese Launcher runs out of the box without
-requiring a separate Python or Homebrew python-tk installation.
+requiring a separate Python or Tcl/Tk installation.
 
 Upstream components & licenses:
-- Python {MACOS_PBS_VERSION}: Python Software Foundation License Version 2 (PSF-2.0)
+- Python {PBS_VERSION}: Python Software Foundation License Version 2 (PSF-2.0)
   https://docs.python.org/3/license.html
 - python-build-standalone: MPL-2.0 / upstream component licenses
   https://github.com/astral-sh/python-build-standalone
@@ -179,11 +191,12 @@ def prepare_win64_official(output_dir: Path, cache_dir: Path) -> None:
         leftover_msi.unlink(missing_ok=True)
 
 
-def prepare_macos_pbs(output_dir: Path, cache_dir: Path) -> None:
+def prepare_unix_pbs(platform: str, output_dir: Path, cache_dir: Path) -> None:
+    spec = PBS_ARCHIVES[platform]
     archive_path = download_verified_file(
-        MACOS_PBS_ARCHIVE["url"],
-        MACOS_PBS_ARCHIVE["filename"],
-        MACOS_PBS_ARCHIVE["sha256"],
+        spec["url"],
+        spec["filename"],
+        spec["sha256"],
         cache_dir,
     )
     if output_dir.exists():
@@ -221,6 +234,8 @@ def is_native_platform(platform: str) -> bool:
         return sys.platform == "win32"
     if platform == "macos-arm64":
         return sys.platform == "darwin"
+    if platform == "linux-x64":
+        return sys.platform.startswith("linux")
     return False
 
 
@@ -425,10 +440,10 @@ def smoke_test(output_dir: Path, platform: str, expect_pillow: bool) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Fetch and trim portable Python 3.12 + Tk runtime")
-    ap.add_argument("--platform", required=True, choices=("win64", "macos-arm64"))
+    ap.add_argument("--platform", required=True, choices=("win64", "macos-arm64", "linux-x64"))
     ap.add_argument("--output", default="", help="Output directory (default: build/portable-python-<platform>)")
     ap.add_argument("--cache-dir", default="", help="Cache directory for downloaded archives")
-    ap.add_argument("--with-pillow", action="store_true", help="Install Pillow (default on macos-arm64; off on win64 to keep 100% signed binaries)")
+    ap.add_argument("--with-pillow", action="store_true", help="Install Pillow (default on macos-arm64/linux-x64; off on win64 to keep 100% signed binaries)")
     ap.add_argument("--no-pillow", action="store_true", help="Skip installing Pillow")
     ap.add_argument("--no-trim", action="store_true", help="Skip trimming unused stdlib modules")
     ap.add_argument("--skip-smoke", action="store_true", help="Skip native runtime smoke test")
@@ -442,12 +457,12 @@ def main() -> int:
         py_ver = WIN_OFFICIAL_VERSION
         source = f"python.org official signed MSI ({WIN_OFFICIAL_VERSION})"
     else:
-        prepare_macos_pbs(out_dir, cache_dir)
-        py_ver = MACOS_PBS_VERSION
-        source = f"python-build-standalone ({MACOS_PBS_RELEASE})"
+        prepare_unix_pbs(args.platform, out_dir, cache_dir)
+        py_ver = PBS_VERSION
+        source = f"python-build-standalone ({PBS_RELEASE})"
 
-    # Default: macos-arm64 installs Pillow; win64 stays 100% PSF/Microsoft-signed unless --with-pillow is requested
-    want_pillow = (not args.no_pillow) if args.platform == "macos-arm64" else (args.with_pillow and not args.no_pillow)
+    # Default: macos-arm64 & linux-x64 install Pillow; win64 stays 100% PSF/Microsoft-signed unless --with-pillow is requested
+    want_pillow = (not args.no_pillow) if args.platform in ("macos-arm64", "linux-x64") else (args.with_pillow and not args.no_pillow)
     native = is_native_platform(args.platform)
     if want_pillow:
         if native:

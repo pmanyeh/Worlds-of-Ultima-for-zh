@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import sys
+import tarfile
 import time
 import zipfile
 from pathlib import Path
@@ -73,6 +74,13 @@ MACOS_LAUNCHER_FILES = [
     "scripts/play_md_zhtw.command",
 ]
 
+LINUX_LAUNCHER_FILES = [
+    "開始遊玩_創世紀外傳繁中版.sh",
+    "scripts/play_wou_zhtw.sh",
+    "scripts/play_se_zhtw.sh",
+    "scripts/play_md_zhtw.sh",
+]
+
 UNIX_EXEC_SUFFIXES = {".sh", ".command", ".dylib", ".so"}
 
 
@@ -125,6 +133,21 @@ def _is_macos_platform(platform: str) -> bool:
     return platform.lower().startswith("macos")
 
 
+def _is_linux_platform(platform: str) -> bool:
+    return platform.lower().startswith("linux")
+
+
+def _is_unix_exec(src: Path, arcname: str) -> bool:
+    name_low = src.name.lower()
+    return (
+        src.suffix.lower() in UNIX_EXEC_SUFFIXES
+        or ".so." in name_low
+        or arcname.endswith("/dosbox-x/dosbox-x")
+        or "/python/bin/" in arcname
+        or bool(src.stat().st_mode & 0o111)
+    )
+
+
 def _normalize_lf(path: Path) -> None:
     data = path.read_bytes()
     if b"\r\n" in data:
@@ -147,15 +170,34 @@ def _write_zip_entry(zf: zipfile.ZipFile, src: Path, arcname: str, is_unix: bool
     zi.date_time = time.localtime(st.st_mtime)[:6]
     zi.compress_type = zipfile.ZIP_DEFLATED
     zi.create_system = 3  # Unix
-    is_exec = (
-        src.suffix.lower() in UNIX_EXEC_SUFFIXES
-        or arcname.endswith("/dosbox-x/dosbox-x")
-        or "/python/bin/" in arcname
-        or bool(st.st_mode & 0o111)
-    )
-    mode = 0o100755 if is_exec else 0o100644
+    mode = 0o100755 if _is_unix_exec(src, arcname) else 0o100644
     zi.external_attr = mode << 16
     zf.writestr(zi, src.read_bytes())
+
+
+def _write_tar_gz(stage_dir: Path, pkg_name: str, out_path: Path) -> None:
+    if out_path.exists():
+        out_path.unlink()
+    with tarfile.open(out_path, "w:gz") as tf:
+        for p in sorted(stage_dir.rglob("*")):
+            if not (p.is_symlink() or p.is_file()):
+                continue
+            arc = f"{pkg_name}/{p.relative_to(stage_dir).as_posix()}"
+            if p.is_symlink():
+                ti = tarfile.TarInfo(name=arc)
+                ti.type = tarfile.SYMTYPE
+                ti.linkname = os.readlink(p)
+                ti.mode = 0o777
+                tf.addfile(ti)
+            else:
+                ti = tf.gettarinfo(str(p), arcname=arc)
+                ti.uid = 0
+                ti.gid = 0
+                ti.uname = ""
+                ti.gname = ""
+                ti.mode = 0o755 if _is_unix_exec(p, arc) else 0o644
+                with p.open("rb") as f:
+                    tf.addfile(ti, fileobj=f)
 
 
 def verify_dosbox_binary(bin_path: Path, *, allow_stale: bool = False) -> None:
@@ -194,11 +236,13 @@ def build_release(
     allow_stale_dosbox: bool = False,
 ) -> dict:
     is_macos = _is_macos_platform(platform)
+    is_linux = _is_linux_platform(platform)
+    is_unix = is_macos or is_linux
     plat_suffix = f"-{platform}" if platform else ""
     pkg_name = f"Worlds-of-Ultima-zhTW-{version}{plat_suffix}"
     dist_root = ROOT / "dist"
     stage_dir = dist_root / pkg_name
-    zip_path = dist_root / f"{pkg_name}.zip"
+    archive_path = dist_root / (f"{pkg_name}.tar.gz" if is_linux else f"{pkg_name}.zip")
 
     if stage_dir.exists():
         shutil.rmtree(stage_dir)
@@ -207,11 +251,14 @@ def build_release(
     required_files = list(COMMON_REQUIRED_FILES)
     if is_macos:
         required_files.extend(MACOS_LAUNCHER_FILES)
+    elif is_linux:
+        required_files.extend(LINUX_LAUNCHER_FILES)
     elif platform.lower().startswith("win"):
         required_files.extend(WINDOWS_LAUNCHER_FILES)
     else:
         required_files.extend(WINDOWS_LAUNCHER_FILES)
         required_files.extend(MACOS_LAUNCHER_FILES)
+        required_files.extend(LINUX_LAUNCHER_FILES)
 
     missing = [rel for rel in required_files if not (ROOT / rel).exists()]
     if missing:
@@ -228,11 +275,12 @@ def build_release(
         copied.append(rel)
 
     if include_dosbox:
-        if is_macos:
-            src_dir = Path(dosbox_dir) if dosbox_dir else (ROOT / "build" / "macos-dosbox")
+        if is_unix:
+            default_sub = "macos-dosbox" if is_macos else "linux-dosbox"
+            src_dir = Path(dosbox_dir) if dosbox_dir else (ROOT / "build" / default_sub)
             bin_src = src_dir / "dosbox-x"
             if not bin_src.is_file():
-                raise FileNotFoundError(f"Patched macOS dosbox-x binary not found at {bin_src}")
+                raise FileNotFoundError(f"Patched Unix dosbox-x binary not found at {bin_src}")
             verify_dosbox_binary(bin_src, allow_stale=allow_stale_dosbox)
             dst_dosbox = stage_dir / "dosbox-x"
             dst_dosbox.mkdir(parents=True, exist_ok=True)
@@ -242,8 +290,14 @@ def build_release(
             if libs_src.is_dir():
                 dst_libs = dst_dosbox / "libs"
                 dst_libs.mkdir(parents=True, exist_ok=True)
-                for lib in sorted(libs_src.glob("*.dylib")):
-                    shutil.copy2(lib, dst_libs / lib.name)
+                for lib in sorted(libs_src.iterdir()):
+                    if lib.is_dir():
+                        continue
+                    if is_macos and not lib.name.endswith(".dylib"):
+                        continue
+                    if is_linux and (".so" not in lib.name):
+                        continue
+                    shutil.copy2(lib, dst_libs / lib.name, follow_symlinks=False)
                     copied.append(f"dosbox-x/libs/{lib.name}")
             copying_src = src_dir / "COPYING"
             if not copying_src.is_file():
@@ -284,9 +338,9 @@ def build_release(
         copied.append("fonts/OFL-1.1-jf-openhuninn.txt")
 
     if include_python:
-        plat_key = "macos-arm64" if is_macos else "win64"
+        plat_key = "macos-arm64" if is_macos else ("linux-x64" if is_linux else "win64")
         py_src = Path(python_dir) if python_dir else (ROOT / "build" / f"portable-python-{plat_key}")
-        req_bin = (py_src / "bin" / "python3") if is_macos else (py_src / "pythonw.exe")
+        req_bin = (py_src / "bin" / "python3") if is_unix else (py_src / "pythonw.exe")
         if not (req_bin.is_file() or req_bin.is_symlink()):
             raise FileNotFoundError(
                 f"Portable Python runtime not found at {py_src} (missing {req_bin.name}). "
@@ -300,7 +354,7 @@ def build_release(
         shutil.rmtree(stage_dir)
         raise RuntimeError(f"Release staging audit FAILED: {violations}")
 
-    # Emit SHA256SUMS.txt (regular files only; symlinks are preserved in the ZIP)
+    # Emit SHA256SUMS.txt (regular files only; symlinks are preserved in the archive)
     sums_lines: list[str] = []
     for p in sorted(stage_dir.rglob("*")):
         if not p.is_symlink() and p.is_file():
@@ -308,14 +362,19 @@ def build_release(
             sums_lines.append(f"{sha256_file(p)}  {rel}")
     (stage_dir / "SHA256SUMS.txt").write_text("\n".join(sums_lines) + "\n", encoding="utf-8")
 
-    if zip_path.exists():
-        zip_path.unlink()
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for p in sorted(stage_dir.rglob("*")):
-            if p.is_symlink() or p.is_file():
-                arc = f"{pkg_name}/{p.relative_to(stage_dir).as_posix()}"
-                _write_zip_entry(zf, p, arc, is_unix=is_macos)
+    if is_linux:
+        _write_tar_gz(stage_dir, pkg_name, archive_path)
+    else:
+        if archive_path.exists():
+            archive_path.unlink()
+        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for p in sorted(stage_dir.rglob("*")):
+                if p.is_symlink() or p.is_file():
+                    arc = f"{pkg_name}/{p.relative_to(stage_dir).as_posix()}"
+                    _write_zip_entry(zf, p, arc, is_unix=is_unix)
 
+    archive_sha = sha256_file(archive_path)
+    archive_bytes = archive_path.stat().st_size
     return {
         "status": "PASS",
         "version": version,
@@ -325,9 +384,10 @@ def build_release(
         "include_python": include_python,
         "file_count": len(sums_lines) + 1,
         "stage_dir": stage_dir.as_posix(),
-        "zip_path": zip_path.as_posix(),
-        "zip_sha256": sha256_file(zip_path),
-        "zip_bytes": zip_path.stat().st_size,
+        "archive_path": archive_path.as_posix(),
+        "zip_path": archive_path.as_posix(),
+        "zip_sha256": archive_sha,
+        "zip_bytes": archive_bytes,
     }
 
 

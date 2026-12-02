@@ -575,6 +575,20 @@ def discover_system_fonts(current_font: str = "") -> list[str]:
             for ext in ("*.ttf", "*.otf", "*.ttc"):
                 for p in sorted(user_fonts.glob(ext)):
                     add(p)
+    else:
+        for linux_font in (
+            Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+            Path("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc"),
+            Path("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"),
+            Path("/usr/share/fonts/truetype/noto/NotoSansTC-Regular.ttf"),
+            Path("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),
+        ):
+            add(linux_font)
+        user_fonts = Path.home() / ".local" / "share" / "fonts"
+        if user_fonts.exists():
+            for ext in ("*.ttf", "*.otf", "*.ttc"):
+                for p in sorted(user_fonts.glob(ext)):
+                    add(p)
 
     return found
 
@@ -1009,12 +1023,18 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             canvas.pack(side="left", fill="both", expand=True)
             vscroll.pack(side="right", fill="y")
 
-            # Mousewheel scrolling inside settings page
+            # Mousewheel scrolling inside settings page (Windows/macOS + Linux X11)
             def _on_wheel(e: Any) -> None:
                 if self.current_page == gid:
                     canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
 
+            def _on_wheel_linux(delta: int) -> None:
+                if self.current_page == gid:
+                    canvas.yview_scroll(delta, "units")
+
             canvas.bind_all("<MouseWheel>", _on_wheel, add="+")
+            canvas.bind_all("<Button-4>", lambda _e: _on_wheel_linux(-3), add="+")
+            canvas.bind_all("<Button-5>", lambda _e: _on_wheel_linux(3), add="+")
 
             # Variables
             v: dict[str, Any] = {

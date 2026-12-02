@@ -301,9 +301,11 @@ if [[ -z "$GAME_DIR" ]]; then
     for cand in \
         "$HOME/GOG Games/$DEFAULT_GOG_NAME" \
         "$HOME/Games/$DEFAULT_GOG_NAME" \
+        "$HOME/Games/Heroic/$DEFAULT_GOG_NAME" \
         "/Applications/$DEFAULT_GOG_NAME" \
         "$HOME/GOG Games" \
         "$HOME/Games" \
+        "$HOME/Games/Heroic" \
         "$(dirname "$ROOT")"
     do
         if [[ -d "$cand/$SUBDIR" || -d "$cand/$lc_subdir" ]]; then
@@ -339,7 +341,11 @@ if [[ "$MODE" == "zh" ]]; then
             "$ROOT/fonts/jf-openhuninn-2.1.ttf" \
             "/Library/Fonts/NotoSansTC-VF.ttf" \
             "/System/Library/Fonts/PingFang.ttc" \
-            "/System/Library/Fonts/STHeiti Medium.ttc"
+            "/System/Library/Fonts/STHeiti Medium.ttc" \
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc" \
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc" \
+            "/usr/share/fonts/truetype/noto/NotoSansTC-Regular.ttf" \
+            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
         do
             if [[ -f "$cand" ]]; then
                 FONT_PATH="$cand"
@@ -582,9 +588,13 @@ echo "[LAUNCH] DOSBox-X: $DOSBOX_EXE"
 
 DOSBOX_LIBS_DIR="$(dirname "$DOSBOX_EXE")/libs"
 if [[ -d "$DOSBOX_LIBS_DIR" ]]; then
-    export DYLD_FALLBACK_LIBRARY_PATH="$DOSBOX_LIBS_DIR:${DYLD_FALLBACK_LIBRARY_PATH:-}"
-    if [[ -f "$DOSBOX_LIBS_DIR/libSDL3.0.dylib" ]]; then
-        export SDL2COMPAT_SDL3_LIBRARY="$DOSBOX_LIBS_DIR/libSDL3.0.dylib"
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+        export DYLD_FALLBACK_LIBRARY_PATH="$DOSBOX_LIBS_DIR:${DYLD_FALLBACK_LIBRARY_PATH:-}"
+        if [[ -f "$DOSBOX_LIBS_DIR/libSDL3.0.dylib" ]]; then
+            export SDL2COMPAT_SDL3_LIBRARY="$DOSBOX_LIBS_DIR/libSDL3.0.dylib"
+        fi
+    else
+        export LD_LIBRARY_PATH="$DOSBOX_LIBS_DIR:${LD_LIBRARY_PATH:-}"
     fi
 fi
 

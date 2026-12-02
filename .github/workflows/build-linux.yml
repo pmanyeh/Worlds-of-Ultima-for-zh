@@ -1,0 +1,246 @@
+name: Build Linux (x86_64) Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Package version string (e.g. v1.0.1)"
+        required: true
+        default: "v1.0.1"
+      release_tag:
+        description: "Target GitHub Release tag (defaults to version when omitted)"
+        required: false
+        default: ""
+      dosbox_ref:
+        description: "Upstream joncampbell123/dosbox-x branch or tag"
+        required: false
+        default: "master"
+      publish_release:
+        description: "Upload Linux tar.gz to unified GitHub Release <release_tag or version>"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-x64:
+    name: Build & Package Linux x86_64
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: meta
+        shell: bash
+        run: |
+          VER="${{ inputs.version }}"
+          TAG="${{ inputs.release_tag }}"
+          if [[ -z "$TAG" ]]; then
+            TAG="${VER}"
+          fi
+          PUBLISH="${{ inputs.publish_release }}"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "publish=${PUBLISH}" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies (Ubuntu 22.04 / glibc 2.35)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential autoconf automake libtool pkg-config nasm patchelf \
+            libsdl2-dev libfreetype-dev libpng-dev zlib1g-dev \
+            libgl1-mesa-dev libglu1-mesa-dev \
+            libasound2-dev libpulse-dev libx11-dev libxrandr-dev libxkbfile-dev \
+            libncurses-dev xvfb
+
+      - name: Run C++ core and Python unit tests on Linux
+        run: |
+          mkdir -p build
+          g++ -std=c++17 -O2 -Wall -Wextra -Iruntime/dosboxx \
+            runtime/dosboxx/wou_zh_core.cpp \
+            tests/test_wou_zh_core.cpp \
+            -o build/test_wou_zh_core
+          ./build/test_wou_zh_core
+          python3 -m unittest discover -s tests -v
+          python3 tools/baseline_audit.py audit-tracked
+          bash -n scripts/play_wou_zhtw.sh
+          bash -n scripts/play_se_zhtw.sh
+          bash -n scripts/play_md_zhtw.sh
+          bash -n 開始遊玩_創世紀外傳繁中版.sh
+
+      - name: Clone upstream DOSBox-X and apply zh-TW runtime patch
+        env:
+          DOSBOX_REF: ${{ inputs.dosbox_ref || 'master' }}
+        run: |
+          rm -rf build/dosbox-x-wou
+          git clone --depth 1 --branch "$DOSBOX_REF" https://github.com/joncampbell123/dosbox-x.git build/dosbox-x-wou
+          python3 runtime/dosboxx/apply_patch.py build/dosbox-x-wou
+
+      - name: Configure and compile patched DOSBox-X (SDL2 + FreeType, Linux x86_64)
+        run: |
+          cd build/dosbox-x-wou
+          ./autogen.sh
+          ./configure \
+            --enable-sdl2 \
+            --enable-freetype \
+            --disable-sdlnet \
+            --disable-slirp \
+            --disable-fluidsynth \
+            --disable-mt32 \
+            --disable-avcodec \
+            --disable-debug
+          make -j"$(nproc)"
+          ls -lh src/dosbox-x
+
+      - name: Bundle non-core shared libraries & set RPATH for portable Linux x64
+        run: |
+          rm -rf build/linux-dosbox
+          mkdir -p build/linux-dosbox/libs
+          cp build/dosbox-x-wou/src/dosbox-x build/linux-dosbox/dosbox-x
+          cp build/dosbox-x-wou/COPYING build/linux-dosbox/COPYING
+          chmod +x build/linux-dosbox/dosbox-x
+
+          # Bundle non-core runtime .so dependencies (exclude glibc, libstdc++, libgcc, GL/X11/Wayland/ALSA/Pulse/DBus/udev)
+          python3 - <<'PYEOF'
+          import os, re, shutil, subprocess
+          from pathlib import Path
+
+          EXCLUDE_RE = re.compile(
+              r"^(linux-vdso|ld-linux|libc\.|libm\.|libpthread\.|libdl\.|librt\.|libresolv\.|"
+              r"libgcc_s\.|libstdc\+\+\.|libz\.|libexpat\.|libuuid\.|libsystemd\.|libdbus|"
+              r"libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libdrm|libgbm|"
+              r"libX11|libXext|libXau|libXdmcp|libXrender|libXrandr|libXcursor|libXi|libXfixes|"
+              r"libXinerama|libXss|libXxf86vm|libxkbfile|libxkbcommon|libxcb|"
+              r"libwayland|libasound|libpulse|libpipewire|libudev|libgpg-error|libgcrypt|"
+              r"liblz4|liblzma|libzstd|libcap|libmount|libblkid|libselinux|libpcre|libffi|"
+              r"libglib-2|libgobject-2|libgio-2|libfontconfig)"
+          )
+
+          bin_path = Path("build/linux-dosbox/dosbox-x")
+          libs_dir = Path("build/linux-dosbox/libs")
+          seen = set()
+          queue = [bin_path]
+
+          while queue:
+              cur = queue.pop(0)
+              out = subprocess.check_output(["ldd", str(cur)], text=True, stderr=subprocess.STDOUT)
+              for line in out.splitlines():
+                  m = re.search(r"^\s*(\S+)\s+=>\s+(\S+)\s+\(", line)
+                  if not m:
+                      continue
+                  soname, target = m.group(1), m.group(2)
+                  if soname in seen or EXCLUDE_RE.match(soname):
+                      continue
+                  src = Path(target)
+                  if not src.is_file():
+                      continue
+                  seen.add(soname)
+                  dst = libs_dir / soname
+                  shutil.copy2(src.resolve(), dst)
+                  dst.chmod(0o755)
+                  queue.append(dst)
+
+          print("Bundled libs:", sorted(p.name for p in libs_dir.iterdir()))
+          PYEOF
+
+          patchelf --set-rpath '$ORIGIN/libs' build/linux-dosbox/dosbox-x
+          for f in build/linux-dosbox/libs/*.so*; do
+            [[ -f "$f" ]] && patchelf --set-rpath '$ORIGIN' "$f" || true
+          done
+
+          echo "=== ldd dosbox-x ==="
+          LD_LIBRARY_PATH="build/linux-dosbox/libs" ldd build/linux-dosbox/dosbox-x
+          # Bounded CLI smoke test
+          python3 - <<'PYEOF'
+          import os, subprocess, sys
+          env = {"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin"}
+          proc = subprocess.run(
+              ["build/linux-dosbox/dosbox-x", "-version"],
+              env=env,
+              capture_output=True,
+              text=True,
+              timeout=15,
+          )
+          out = (proc.stdout or "") + (proc.stderr or "")
+          print("dosbox-x -version exit:", proc.returncode)
+          print(out[:500])
+          if "DOSBox-X version" not in out or "SDL2" not in out:
+              print("ERROR: Unexpected -version output!", file=sys.stderr)
+              sys.exit(1)
+          PYEOF
+
+      - name: Download and verify SIL OFL 1.1 jf-openhuninn-2.1.ttf
+        run: |
+          mkdir -p fonts
+          curl -fSL -o fonts/jf-openhuninn-2.1.ttf \
+            https://github.com/justfont/open-huninn-font/releases/download/v2.1/jf-openhuninn-2.1.ttf
+          EXPECTED="9d5bf4932d31fe94c18cd8cfddc98bc1b14ce10f4e354c682179db290a99c825"
+          ACTUAL="$(sha256sum fonts/jf-openhuninn-2.1.ttf | awk '{print tolower($1)}')"
+          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "Font SHA-256 mismatch: expected $EXPECTED, got $ACTUAL" >&2
+            exit 1
+          fi
+
+      - name: Fetch and trim portable Python 3.12 + Tk + Pillow (linux-x64)
+        run: |
+          python3 tools/fetch_portable_python.py \
+            --platform linux-x64 \
+            --output build/portable-python-linux-x64
+
+      - name: Package out-of-the-box Linux x86_64 tar.gz & run Xvfb GUI smoke test
+        env:
+          VER: ${{ steps.meta.outputs.version }}
+        run: |
+          python3 tools/package_release.py \
+            --version "$VER" \
+            --out-of-the-box \
+            --platform linux-x64 \
+            --dosbox-dir build/linux-dosbox \
+            --python-dir build/portable-python-linux-x64 \
+            --font fonts/jf-openhuninn-2.1.ttf
+          ARCHIVE="dist/Worlds-of-Ultima-zhTW-${VER}-linux-x64.tar.gz"
+          sha256sum "$ARCHIVE" | sed 's|dist/||' > "${ARCHIVE}.sha256"
+          cat "${ARCHIVE}.sha256"
+
+          echo "=== Verify extracted portable Python & Tk GUI launcher under Xvfb ==="
+          rm -rf build/verify-untar
+          mkdir -p build/verify-untar
+          tar -xzf "$ARCHIVE" -C build/verify-untar
+          PKG="build/verify-untar/Worlds-of-Ultima-zhTW-${VER}-linux-x64"
+          xvfb-run -a bash -c 'env -i HOME="$HOME" DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-}" PATH="/usr/bin:/bin" "$1/python/bin/python3" "$1/tools/wou_launcher.py" --headless-smoke' _ "$PKG"
+          echo "XVFB_LAUNCHER_SMOKE_OK"
+          rm -rf build/verify-untar
+
+      - name: Upload Linux build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Worlds-of-Ultima-zhTW-${{ steps.meta.outputs.version }}-linux-x64
+          path: |
+            dist/Worlds-of-Ultima-zhTW-*-linux-x64.tar.gz
+            dist/Worlds-of-Ultima-zhTW-*-linux-x64.tar.gz.sha256
+
+      - name: Publish Linux assets to unified GitHub Release
+        if: steps.meta.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          ARCHIVE="dist/Worlds-of-Ultima-zhTW-${VER}-linux-x64.tar.gz"
+          SHA="${ARCHIVE}.sha256"
+          NOTES="docs/RELEASE_NOTES_${VER}.md"
+          if [[ ! -f "$NOTES" ]]; then
+            NOTES="docs/RELEASE_NOTES_v1.0.0-beta.1.md"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ARCHIVE" "$SHA" --clobber
+          else
+            gh release create "$TAG" "$ARCHIVE" "$SHA" \
+              --title "Worlds of Ultima 繁體中文化 ${VER}（Windows ＋ macOS ＋ Linux 開箱即玩版）" \
+              --notes-file "$NOTES" \
+              --prerelease
+          fi
