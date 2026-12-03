@@ -1,8 +1,8 @@
 # Worlds of Ultima 繁體中文化專案 — 換機與跨階段交接文件（Handoff）
 
 > **更新日期**：2026-12-03  
-> **版本階段**：`P5 (v1.0.0-beta.1 / 三平台開箱包 v1.0.1)` — Windows x64、macOS arm64 與 Linux x86_64 三平台公開測試版已全數上架並獲玩家實機驗證，持續通關潤稿中  
-> **最新程式碼 Commit**：已同步至 `origin/master`（含 Linux x86_64 CI、Tk 9.0.4 `--enable-xft`、HiDPI 字體縮放與多螢幕開窗定位）  
+> **版本階段**：`P5 (v1.0.0-beta.1 / 三平台開箱包 v1.0.1)` — Windows x64、macOS arm64 與 Linux x86_64 三平台公開測試版已全數上架並獲實機驗證，持續通關潤稿中  
+> **最新程式碼 Commit**：`0e7e276`（工作樹同步至 `origin/master`；含 Linux x86_64 CI、Tk 9.0.4 `--enable-xft`、HiDPI 字體縮放與多螢幕開窗定位）  
 > **架構原則（已鎖定 Route A）**：GOG 原版 4 支 DOS 執行檔（`SAVAGE.EXE`、`SE/GAME.EXE`、`MARTIAN.EXE`、`MD/GAME.EXE`）**0 位元組修改**，完全透過已修補之 DOSBox-X 原生語意掛鉤（`runtime/dosboxx/wou_zh_dosbox.cpp`）與 FreeType 高解析度字層合成顯示。
 
 ---
@@ -29,14 +29,14 @@
   - SE／MD 共用 Window 1 滑鼠懸停無殘影修正（`8c22f74`）：抑制延遲刷新英文字元並強化游標邊緣還原。
   - MD 標題主選單高解析繁中覆層（`MDMENU.LZC`，保留原版金色雕花邊框並修正返回選單字幕殘留 `22f441c`）、Intro 6 張金色默片字幕卡、佛洛伊德創角問答 `$P` 動態替換與折行修正、黃銅拉桿直式中文與游標還原。
 
-### C. 雙平台開箱即玩包、免安裝 Python 3.12 啟動器與 CI（`dd161b3`..`9776ed8`）
+### C. 三平台開箱即玩包、免安裝 Python 3.12 啟動器與 CI（`dd161b3`..`0e7e276`）
 - **統一圖形化啟動器（`tools/wou_launcher.py`）**：
   - 黑金雙卡首頁（SE／MD 並排）、各作獨立設定頁（`config/user_settings.json` schema v2）、GOG SHA-256 自動核驗、一鍵「備份並重設為乾淨初始存檔」、全套現代化功能與原版密技開關。
 - **macOS Apple Silicon（arm64）移植與 PR #1 合併（`dd161b3`、`a339094`、`508c7a3`）**：
   - `.github/workflows/build-macos.yml`（`macos-15` runner）：編譯 DOSBox-X 內建靜態原生 SDL 2.x + FreeType，`dylibbundler` 封裝相依 `.dylib` 與 ad-hoc 簽章，並支援可選 `release_tag` 上傳至統一 Release 頁。
   - 自動偵測 `/Applications/*.app` 與 `~/Applications/*.app` 內的 GOG macOS 版 `Contents/Resources/game/{SAVAGE,MARTIAN}`（兼容尾斜線與大小寫敏感 APFS）；無 Tk 時自動退回終端機選單並以 Finder 對話框選取遊戲目錄（寫入 `config/local.json` 前先驗證含遊戲子目錄）。
-- **零依賴免安裝 Python 3.12 + Tk 內嵌（`7399c70`、`e40a6f2`）**：
-  - 新增 `tools/fetch_portable_python.py`，入口腳本（`scripts/launch_wou_zhtw.bat`、`開始遊玩_創世紀外傳繁中版.command`、`scripts/play_wou_zhtw.sh`）優先使用壓縮包內 `python/`，開發者 `git clone` 時自動回退系統 Python。
+- **零依賴免安裝 Python 3.12 + Tk 內嵌（`7399c70`、`e40a6f2`、`5c28a7a`、`aef8dd8`）**：
+  - 新增 `tools/fetch_portable_python.py`，三平台入口腳本（`scripts/launch_wou_zhtw.bat`、`開始遊玩_創世紀外傳繁中版.command`、`開始遊玩_創世紀外傳繁中版.sh`、`scripts/play_wou_zhtw.sh`）優先使用壓縮包內 `python/`，開發者 `git clone` 時自動回退系統 Python。
   - **Windows x64**：改由 `python.org` 官方 3.12.10 `amd64` 5 個 PSF 數位簽章 MSI（`core`、`exe`、`lib`、`tcltk`、`ucrt`，全部鎖定 SHA-256）以 `msiexec /a` 純解壓提取，移除未簽章 `tix84.dll` 與 `nmakehlp.exe`，並強制執行 `Get-AuthenticodeSignature` 驗證（**78 / 78 支 `.exe`/`.dll`/`.pyd` 均為 Valid 官方簽章**）；已於乾淨 Windows 實機驗證**不再被 Windows Defender 病毒防護攔截**。
   - **macOS arm64**：CI 自動下載 SHA-256 驗證之 `python-build-standalone` 3.12.16 並安裝 Pillow，對所有二進位／`.dylib`／`.so` 執行 ad-hoc `codesign`，解壓後以 `env -i PATH=/usr/bin:/bin` 實測載入 `tkinter` 與 `PIL.ImageFont`。
   - **Linux x86_64（`.github/workflows/build-linux.yml`、`ubuntu-22.04` / glibc 2.35）**：
@@ -91,10 +91,11 @@ python tools/baseline_audit.py audit-tracked
 python tools/fetch_portable_python.py --platform win64 --output build/portable-python-win64
 python tools/package_release.py --version v1.0.1 --out-of-the-box --platform win64 --python-dir build/portable-python-win64
 
-# 4. 觸發 macOS Apple Silicon CI 建置並上架至統一 Release 頁
+# 4. 觸發 macOS Apple Silicon / Linux x86_64 CI 建置並上架至統一 Release 頁
 gh workflow run build-macos.yml --ref master -f version=v1.0.1 -f release_tag=v1.0.0-beta.1 -f publish_release=true
+gh workflow run build-linux.yml --ref master -f version=v1.0.1 -f release_tag=v1.0.0-beta.1 -f publish_release=true
 
-# 5. 啟動圖形化首頁實測
+# 5. 啟動圖形化首頁實測（Windows / WSL2 Linux）
 .\開始遊玩_創世紀外傳繁中版.bat
 ```
 
@@ -105,14 +106,14 @@ gh workflow run build-macos.yml --ref master -f version=v1.0.1 -f release_tag=v1
 1. **MSI Claw 掌機實機驗證最新 Windows `v1.0.1`（SHA-256 `8c5e3a02c5f8...`）**：
    - 重新下載覆蓋最新包（含重編後之 `dosbox-x.exe`），進遊戲後於 MSI Claw Quick Settings 切至 **Gamepad Mode**，按 **Start** 確認「操作說明 → 手把」顯示 `已偵測到 XInput 控制器（隨插即玩）`。
    - 若多虛擬手把環境下仍出現無反應（例如某虛擬手把佔住 XInput slot 0 但無輸入），可強化 `runtime/dosboxx/wou_zh_dosbox.cpp` 中 `WOU_ZH_TickGamepad()` 的 slot 選擇邏輯：每幀掃描 slot 0..3，優先切換至有實際按鍵／搖桿輸入的 slot。
-2. **macOS Apple Silicon 實機驗證最新 `v1.0.1`（SHA-256 `0d5d2fdd7e36...`）**：
+2. **macOS Apple Silicon 實機驗證最新 `v1.0.1`（SHA-256 `0d5d2fdd7e36...`）與 Steam Deck 實機回報**：
    - 確認未裝 Python / Homebrew 的 Mac 雙擊 `開始遊玩_創世紀外傳繁中版.command` 後，直接透過包內 `python/bin/python3` 開啟圖形啟動頁與即時字型預覽，且自動偵測 `/Applications/*.app` 與 SDL2 手把運作正常。
+   - Linux 桌機與 Ubuntu 26.04 WSL2 已驗證通過；若有 Steam Deck / SteamOS 玩家回報，可追蹤其手把映射與全螢幕表現。
 3. **雙作完整通關測試與翻譯潤稿（邁向 `v1.0.0` 正式版）**：
    - 持續 SE《洪荒帝國》與 MD《火星之旅》全支線實機遊玩，記錄未翻 UI、排版裁切、滑鼠／手把互動異常或名詞潤飾建議。
    - SE 具名／部族男性 NPC 譯名候補待實玩決定：`Larrifin`（拉里芬）、`Wamap`（瓦瑪普）、`Mawalan`（馬瓦蘭）。
 4. **可選後續增強**：
    - Windows 版目前為維持 100% PSF 簽章未內附未簽章 Pillow `.pyd`；若希望設定頁預覽框直接呈現使用者所選 TTF 外觀，可研究以 Windows 原生 `gdi32.AddFontResourceExW(..., FR_PRIVATE, 0)` 載入字型給 Tk Label 顯示。
-   - Linux / Steam Deck 相容性實測。
 
 ---
 
@@ -121,6 +122,7 @@ gh workflow run build-macos.yml --ref master -f version=v1.0.1 -f release_tag=v1
 - **嚴守授權與資產邊界**：不可在 Git 受版控檔案硬編私人絕對路徑，不可將 GOG 原版檔、私本存檔、反編譯碼、建置輸出（`upstream/`、`private/`、`local/`、`evidence/`、`build/`、`dist/`）提交入庫；每次提交前必跑 `python tools/baseline_audit.py audit-tracked`。
 - **換機或 `git pull` 後必先同步補丁並重編 `dosbox-x.exe`**：`build/dosbox-x-wou/` 不在 Git 版控內；打包前務必執行 `python runtime/dosboxx/apply_patch.py build/dosbox-x-wou` 並重新編譯（`package_release.py` 現已內建 `verify_dosbox_binary()` 防呆攔截過期或未補丁之執行檔）。
 - **Windows 免安裝 Python 必須維持官方 PSF 簽章來源**：`python-build-standalone` 的 Windows `pythonw.exe` 為 `NotSigned`，在乾淨 Windows 上會被 Windows Defender 病毒防護攔截；務必維持 `tools/fetch_portable_python.py --platform win64` 由 `python.org` 官方 MSI 提取並通過全數二進位 `Get-AuthenticodeSignature` 檢查的流程。
+- **Linux `python-build-standalone` 預設無 Xft（`fontsystem=x11`）**：不可省略 `.github/workflows/build-linux.yml` 中從 `tcltk/tk` `core-9-0-4` 重編 `--enable-xft` `libtcl9tk9.0.so`、封裝 `libXft.so.2` 與 `libxkbfile.so.1`（極簡 Linux / Ubuntu 26.04 / WSL2 預設缺此兩庫）、以及 `開始遊玩_創世紀外傳繁中版.sh` 生成 `local/fontconfig.conf` 的流程；否則無系統中文字型的 Linux 上 Tk 啟動頁中文會空白。
 - **PowerShell 5.1 純 ASCII 與 `-File` 布林陷阱**：`scripts/play_wou_zhtw.ps1` 不可包含任何非 ASCII 字元（CP950 安全）；布林開關必須維持 `[object]` 並經 `ConvertTo-WouBool` 轉換，不可改回 `[bool]`。
-- **macOS ZIP 權限與 symlink 保留**：macOS 發行壓縮包必須由 `tools/package_release.py` 產出（`_write_zip_entry` 會寫入 Unix `0o100755` 執行權限與 `0o120777` symlink），切勿用一般 GUI 壓縮工具在 Windows 上重壓，否則會破壞 macOS `python/bin/python3` 與 `.dylib` 連結。
+- **macOS / Linux 壓縮包權限與 symlink 保留**：發行包必須由 `tools/package_release.py` 產出（macOS ZIP 寫入 Unix `0o100755` 與 `0o120777` symlink；Linux 採原生 `.tar.gz`），切勿用一般 Windows GUI 壓縮工具重壓，否則會破壞執行權限與 `python/`／`.dylib`／`.so` 連結。
 - **遊戲內存讀檔快捷鍵**：原版快捷鍵為 `Ctrl+S` 存檔、`Ctrl+R` 讀檔、`Ctrl+Q` / `Alt+X` 離開；亦可按 `Esc`（手把 `Start`）使用內建 6+2 多槽存讀檔管理。

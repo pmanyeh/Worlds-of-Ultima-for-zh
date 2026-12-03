@@ -4,7 +4,7 @@
 phase: P5
 status: PASS
 version: v1.0.0-beta.1 (out-of-the-box packages v1.0.1: Windows x64 + macOS arm64 + Linux x86_64)
-commit: linux-x64-v1.0.1-release (Windows/macOS/Linux v1.0.1 out-of-the-box packages with portable Python 3.12 + Tk, PSF-signed Windows Python, macOS GOG .app auto-detect, Linux Xft Tk 9.0.4 + HiDPI/multi-monitor launcher, rebuilt XInput dosbox-x.exe & stale-binary guard)
+commit: 0e7e276 (Windows/macOS/Linux v1.0.1 out-of-the-box packages with portable Python 3.12 + Tk, PSF-signed Windows Python, macOS GOG .app auto-detect, Linux Xft Tk 9.0.4 + HiDPI/multi-monitor launcher, rebuilt XInput dosbox-x.exe & stale-binary guard)
 upstream_revision_manifest: docs/THIRD_PARTY_REGISTER.md
 SE: PASS (100.0% displayable coverage + 1990 Taiwan manual T1 terms《洪荒帝國》+ U7/keyboard/XInput+SDL2 gamepad + stats inspector + quick heal + automap + journal + per-game Settings UI)
 MD: PASS (100.0% displayable coverage + 1991 Taiwan manual T1 title《火星之旅》+ high-res Chinese title menu overlay + 6 golden intro cards + U7/keyboard/XInput+SDL2 gamepad + stats/warmth inspector + quick heal + automap + journal + per-game Settings UI)
