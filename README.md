@@ -1,6 +1,6 @@
 # Worlds of Ultima 繁體中文化專案 (`Worlds-of-Ultima-for-zh`)
 
-本專案為 GOG 原版 DOS 經典名作 *Worlds of Ultima* 兩部外傳打造**高解析度繁體中文（zh-TW）**與現代化鍵鼠／手把體驗，支援 **Windows PC** 與 **macOS（Apple Silicon）** 雙平台開箱即玩：
+本專案為 GOG 原版 DOS 經典名作 *Worlds of Ultima* 兩部外傳打造**高解析度繁體中文（zh-TW）**與現代化鍵鼠／手把體驗，支援 **Windows PC**、**macOS（Apple Silicon）** 與 **Linux（x86_64／Steam Deck）** 三平台開箱即玩：
 
 | 作品 | 繁中可顯示文本覆蓋率 | 特色內容 |
 |---|---|---|
@@ -13,14 +13,15 @@
 
 ---
 
-## 下載發布版本（Windows 與 macOS 同頁下載）
+## 下載發布版本（Windows、macOS 與 Linux 同頁下載）
 
-請前往統一發布頁面 [**`v1.0.0-beta.1` Release**](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1) 依您的作業系統下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及免安裝獨立 Python 3.12 + Tk，**完全不需另外安裝 Python 或 Homebrew 即可雙擊開啟圖形化啟動頁**；Windows 版採用 python.org 官方 PSF 數位簽章二進位檔）：
+請前往統一發布頁面 [**`v1.0.0-beta.1` Release**](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1) 依您的作業系統下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及免安裝獨立 Python 3.12 + Tk，**完全不需另外安裝 Python 或 Homebrew 即可開啟圖形化啟動頁**；Windows 版採用 python.org 官方 PSF 數位簽章二進位檔）：
 
 | 平台 | 下載檔名 | 根目錄啟動入口 |
 |---|---|---|
 | **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
 | **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
+| **Linux (x86_64 / Steam Deck)** | `Worlds-of-Ultima-zhTW-v1.0.1-linux-x64.tar.gz` | `開始遊玩_創世紀外傳繁中版.sh` |
 
 ---
 
@@ -118,6 +119,28 @@ bash scripts/play_wou_zhtw.sh --game md --mode en
 
 ---
 
+## 快速開始：Linux (x86_64 / Steam Deck / WSLg)
+
+> Linux 開箱即玩包基於 Ubuntu 22.04（glibc 2.35+，相容 Ubuntu 22.04+/24.04+/26.04、Debian 12+、Fedora、Arch 與 SteamOS / Steam Deck）建置，已內建 SDL2 + FreeType `dosbox-x` 與非核心相依 `.so`（含 `libxkbfile`、`libXft`）、開源粉圓字型，以及啟用 Xft 的免安裝 Python 3.12 + Tk + Pillow，**無需預裝 Python、`python3-tk` 或系統中文字型即可開啟繁體中文圖形化啟動頁**。
+
+1. **準備 GOG 原版遊戲資料夾（取得 `SAVAGE/` 與 `MARTIAN/`）**：
+   - **方法 A — 使用 `innoextract` 解壓 GOG Windows 安裝檔**：
+     ```bash
+     innoextract setup_the_savage_empire_*.exe -d "$HOME/GOG Games/The Savage Empire"
+     innoextract setup_martian_dreams_*.exe -d "$HOME/GOG Games/Martian Dreams"
+     ```
+   - **方法 B**：透過 Heroic Games Launcher 安裝至 `~/Games/Heroic/`，或直接從 Windows 複製已安裝好的 `SAVAGE/`、`MARTIAN/` 資料夾至 `~/GOG Games/` 或 `~/Games/`。
+2. **下載並解壓縮壓縮包**：
+   ```bash
+   tar -xzf Worlds-of-Ultima-zhTW-v1.0.1-linux-x64.tar.gz
+   cd Worlds-of-Ultima-zhTW-v1.0.1-linux-x64
+   ```
+3. **啟動遊玩**：
+   - **方式 A — 圖形化啟動頁（推薦）**：執行 [開始遊玩_創世紀外傳繁中版.sh](開始遊玩_創世紀外傳繁中版.sh)（終端機執行 `./開始遊玩_創世紀外傳繁中版.sh`）。自動以包內 Python + Tk（Xft 粉圓字型）開啟完整啟動頁與設定介面。
+   - **方式 B — 直接啟動單款遊戲**：執行 `./scripts/play_se_zhtw.sh` 或 `./scripts/play_md_zhtw.sh`（同樣自動偵測 `~/GOG Games`、`~/Games`、`~/Games/Heroic` 等目錄）。
+
+---
+
 ## 繁中版新功能圖文導覽
 
 以下所有現代化便利系統皆可在**啟動器設定頁**（兩款遊戲各自獨立保存）或**遊戲內 `Esc` 選單**中自由開啟／關閉；偏好原汁原味 1990 體驗的玩家也可隨時逐項關閉或切回純英文模式。
@@ -125,7 +148,7 @@ bash scripts/play_wou_zhtw.sh --game md --mode en
 ---
 
 ### 1. 雙作圖形化啟動器與各作獨立設定頁
-解壓縮後雙擊根目錄啟動入口（Windows `開始遊玩_創世紀外傳繁中版.bat`／macOS `開始遊玩_創世紀外傳繁中版.command`），即可在單一入口管理《洪荒帝國》與《火星之旅》：
+解壓縮後執行根目錄啟動入口（Windows `開始遊玩_創世紀外傳繁中版.bat`／macOS `開始遊玩_創世紀外傳繁中版.command`／Linux `開始遊玩_創世紀外傳繁中版.sh`），即可在單一入口管理《洪荒帝國》與《火星之旅》：
 - **原版安全核驗**：自動驗證 GOG `GAME.EXE` 的 SHA-256 雜湊，絕不修改原版資料夾。
 - **字型即時預覽與倍率調整**：支援 2×（640×400）～ 5×（1600×1000）與全螢幕，並可挑選任意 `.ttf`／`.otf`／`.ttc` 字型即時預覽（MD 另支援開場金色默片字幕卡專用宋體字型）。
 - **所有便利功能與密技獨立開關**：滑鼠模式、浮動選單、懸停屬性提示、戰鬥血條、一鍵治療、手把支援、HUD 中文標籤與一鍵「備份並重設存檔（開新遊戲）」皆可分開調整。

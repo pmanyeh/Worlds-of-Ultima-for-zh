@@ -1,6 +1,6 @@
-# Worlds of Ultima 繁體中文化 `v1.0.0-beta.1`（Windows ＋ macOS 開箱即玩公開測試版）
+# Worlds of Ultima 繁體中文化 `v1.0.0-beta.1`（Windows ＋ macOS ＋ Linux 開箱即玩公開測試版）
 
-本版本為 GOG 原版 DOS 經典《創世紀外傳》雙作提供**高解析度繁體中文（zh-TW）**與現代化鍵鼠／手把體驗，且對原版遊戲執行檔維持 **0 位元組修改**、存檔與原版英文及 Windows／macOS 跨平台 **100% 互通**。
+本版本為 GOG 原版 DOS 經典《創世紀外傳》雙作提供**高解析度繁體中文（zh-TW）**與現代化鍵鼠／手把體驗，且對原版遊戲執行檔維持 **0 位元組修改**、存檔與原版英文及 Windows／macOS／Linux 跨平台 **100% 互通**。
 
 - **《創世紀外傳：洪荒帝國》（The Savage Empire, SE）**：可顯示文本覆蓋率 **100.0%（3,676 / 3,676）**
 - **《創世紀外傳 2：火星之旅》（Martian Dreams, MD）**：可顯示文本覆蓋率 **100.0%（5,491 / 5,491，含全 31 本書籍與 6 段過場）**
@@ -9,12 +9,13 @@
 
 ## 下載對應版本（開箱即玩）
 
-下方 Assets 已內附編譯完成的繁中宿主 `dosbox-x`、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及**免安裝獨立 Python 3.12 + Tk**（Windows 採用 python.org 官方 PSF 數位簽章二進位檔；雙平台皆**不需另行安裝 Python 或 Homebrew**，解壓雙擊即可開啟完整圖形化啟動頁）：
+下方 Assets 已內附編譯完成的繁中宿主 `dosbox-x`、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及**免安裝獨立 Python 3.12 + Tk**（Windows 採用 python.org 官方 PSF 數位簽章二進位檔；三平台皆**不需另行安裝 Python 或 Homebrew**，解壓即可開啟完整圖形化啟動頁）：
 
 | 作業系統 | 下載檔名 | 解壓根目錄啟動入口 |
 |---|---|---|
 | **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
 | **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
+| **Linux (x86_64 / Steam Deck)** | `Worlds-of-Ultima-zhTW-v1.0.1-linux-x64.tar.gz` | `開始遊玩_創世紀外傳繁中版.sh` |
 
 > 本發布包**不包含**任何 GOG 原版遊戲檔案；兩部原版遊戲皆可在 GOG.com **官方免費領取**：
 > - 《洪荒帝國》：[GOG 免費下載頁面](https://www.gog.com/en/game/worlds_of_ultima_the_savage_empire)
@@ -22,7 +23,7 @@
 
 ---
 
-## 實機畫面與本版重點新功能（雙平台同步、皆可獨立開關）
+## 實機畫面與本版重點新功能（三平台同步、皆可獨立開關）
 
 ### 1. 雙作圖形化啟動器與各作獨立設定頁
 支援 GOG SHA-256 自動核驗、2×（640×400）～ 5×（1600×1000）／全螢幕、粉圓等任意繁中字型即時預覽，並可逐項開關所有現代化便利功能、原版密技與一鍵「備份並重設存檔（開新遊戲）」。
@@ -61,7 +62,7 @@ FreeType 向量高解析繁中字層完整保留原版像素美術；對話中�
 ![冒險日誌自動依 NPC 分類保存繁中對話紀錄與線索](https://raw.githubusercontent.com/pmanyeh/Worlds-of-Ultima-for-zh/master/docs/images/08_adventure_journal.jpg)
 
 ### 8. 原生手把完整支援、戰鬥血條跳字與 `Esc` 6+2 多槽存檔
-- **原生手把（Windows XInput ＋ macOS SDL2 GameController）**：隨插即玩 Xbox / PS4 / PS5 DualSense / Switch Pro，從主選單、創角（`LB` 一鍵填預設名）、探索、對話、休息提示到戰鬥瞄準全程可免鍵鼠遊玩。
+- **原生手把（Windows XInput ＋ macOS／Linux SDL2 GameController）**：隨插即玩 Xbox / PS4 / PS5 DualSense / Switch Pro / Steam Deck，從主選單、創角（`LB` 一鍵填預設名）、探索、對話、休息提示到戰鬥瞄準全程可免鍵鼠遊玩。
 - **戰鬥血條、跳字與遠程瞄準自動鎖定**：按 `A` 自動鎖定射程內最近敵人，可用 `Q`/`[`/`]`（手把 `LB`/`RB`）循環切目標。
 - **`Esc` 整合系統選單**：內建 6+2 多槽存讀檔管理、遊戲內即時設定與 5 分頁操作說明。
 
@@ -88,6 +89,18 @@ FreeType 向量高解析繁中字層完整保留原版像素美術；對話中�
    xattr -cr .
    ```
 3. **雙擊啟動**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.command`** 即可直接開啟完整圖形化啟動頁與設定介面（若自行 `git clone` 未含內建 Python，會自動找系統 Python/Tk 或退回終端機互動選單＋Finder 資料夾選擇視窗）。
+
+### Linux (x86_64 / Steam Deck)（`v1.0.1`：內附免安裝 Python + Xft Tk，免裝系統字型直開繁中啟動頁）
+> 基於 Ubuntu 22.04（glibc 2.35+）建置，已內附 SDL2 + FreeType `dosbox-x`、相依 `.so` 與免安裝 Python 3.12 + Xft Tk + Pillow，**無需預裝 Python、`python3-tk` 或中文字型**。
+
+1. **準備 GOG 原版遊戲資料夾**：以 `innoextract` 解壓 GOG 安裝檔，或透過 Heroic／Windows 複製 `SAVAGE/`、`MARTIAN/` 至 `~/GOG Games/`、`~/Games/` 或 `~/Games/Heroic/`。
+2. **解壓並啟動**：
+   ```bash
+   tar -xzf Worlds-of-Ultima-zhTW-v1.0.1-linux-x64.tar.gz
+   cd Worlds-of-Ultima-zhTW-v1.0.1-linux-x64
+   ./開始遊玩_創世紀外傳繁中版.sh
+   ```
+   亦可直接執行 `./scripts/play_se_zhtw.sh` 或 `./scripts/play_md_zhtw.sh`。
 
 ---
 

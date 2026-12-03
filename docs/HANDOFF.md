@@ -1,8 +1,8 @@
 # Worlds of Ultima 繁體中文化專案 — 換機與跨階段交接文件（Handoff）
 
-> **更新日期**：2026-11-30  
-> **版本階段**：`P5 (v1.0.0-beta.1 / 雙平台開箱包 v1.0.1)` — Windows x64 與 macOS arm64 雙平台公開測試版已上架，持續實機通關潤稿中  
-> **最新程式碼 Commit**：`9776ed8`（工作樹同步至 `origin/master`；本機 `build/dosbox-x-wou/bin/x64/Release/dosbox-x.exe` 已以最新補丁重編並通過防呆驗證）  
+> **更新日期**：2026-12-03  
+> **版本階段**：`P5 (v1.0.0-beta.1 / 三平台開箱包 v1.0.1)` — Windows x64、macOS arm64 與 Linux x86_64 三平台公開測試版已全數上架並獲玩家實機驗證，持續通關潤稿中  
+> **最新程式碼 Commit**：已同步至 `origin/master`（含 Linux x86_64 CI、Tk 9.0.4 `--enable-xft`、HiDPI 字體縮放與多螢幕開窗定位）  
 > **架構原則（已鎖定 Route A）**：GOG 原版 4 支 DOS 執行檔（`SAVAGE.EXE`、`SE/GAME.EXE`、`MARTIAN.EXE`、`MD/GAME.EXE`）**0 位元組修改**，完全透過已修補之 DOSBox-X 原生語意掛鉤（`runtime/dosboxx/wou_zh_dosbox.cpp`）與 FreeType 高解析度字層合成顯示。
 
 ---
@@ -15,7 +15,7 @@
 - **完整鍵盤導覽與戰鬥輔助**：
   - 原地轉向、`E` 鍵正前方互動選單、遠程瞄準自動鎖定（`A` 鎖定最近目標、`Q`/`[`/`]` 循環切換）、戰鬥血條與跳字（`combat_hud`）、一鍵真實消耗治療（`H` / 手把 `RT`，SE 消耗布條、MD 消耗含氧氣瓶，`quick_heal`）。
 - **原生手把完整支援（`gamepad_enabled`）**：
-  - Windows 採原生 **XInput**（`xinput1_4.dll` 等動態載入，見 `WOU_ZH_TickGamepad()`），macOS 採原生 **SDL2 GameController**，支援左搖桿／十字鍵移動、右搖桿＋`R3` 虛擬游標、對話／日誌捲動與 DOS 原生詢問提示輔助。
+  - Windows 採原生 **XInput**（`xinput1_4.dll` 等動態載入，見 `WOU_ZH_TickGamepad()`），macOS／Linux 採原生 **SDL2 GameController**（含 Steam Deck），支援左搖桿／十字鍵移動、右搖桿＋`R3` 虛擬游標、對話／日誌捲動與 DOS 原生詢問提示輔助。
 - **高解析現代化視窗與 HUD 疊層**：
   - **`Esc` 整合系統選單**：內建 6+2 多槽存讀檔管理、遊戲內即時設定與 5 分頁操作說明（含即時顯示 XInput／手把連線狀態）。
   - **雙窗格背包與容器清單（`I`）**（含巢狀背包展開、`Backspace` 返回上一層與一鍵「全部拿取 `A`」）、**雙窗格隊友交換視窗（`G`）**、**全隊狀態與戰鬥 AI 切換（`P`）**。
@@ -39,12 +39,18 @@
   - 新增 `tools/fetch_portable_python.py`，入口腳本（`scripts/launch_wou_zhtw.bat`、`開始遊玩_創世紀外傳繁中版.command`、`scripts/play_wou_zhtw.sh`）優先使用壓縮包內 `python/`，開發者 `git clone` 時自動回退系統 Python。
   - **Windows x64**：改由 `python.org` 官方 3.12.10 `amd64` 5 個 PSF 數位簽章 MSI（`core`、`exe`、`lib`、`tcltk`、`ucrt`，全部鎖定 SHA-256）以 `msiexec /a` 純解壓提取，移除未簽章 `tix84.dll` 與 `nmakehlp.exe`，並強制執行 `Get-AuthenticodeSignature` 驗證（**78 / 78 支 `.exe`/`.dll`/`.pyd` 均為 Valid 官方簽章**）；已於乾淨 Windows 實機驗證**不再被 Windows Defender 病毒防護攔截**。
   - **macOS arm64**：CI 自動下載 SHA-256 驗證之 `python-build-standalone` 3.12.16 並安裝 Pillow，對所有二進位／`.dylib`／`.so` 執行 ad-hoc `codesign`，解壓後以 `env -i PATH=/usr/bin:/bin` 實測載入 `tkinter` 與 `PIL.ImageFont`。
+  - **Linux x86_64（`.github/workflows/build-linux.yml`、`ubuntu-22.04` / glibc 2.35）**：
+    - 編譯 SDL2 + FreeType `dosbox-x`（`strip --strip-unneeded`）並封裝非核心 `.so`（含 `libxkbfile.so.1` 與 `$ORIGIN/libs` RPATH）。
+    - 重編官方 `tcltk/tk` `core-9-0-4` 啟用 `--enable-xft` 取代 `python-build-standalone` 預設無 Xft 之 `libtcl9tk9.0.so`，並封裝 `libXft.so.2`；`開始遊玩_創世紀外傳繁中版.sh` 自動生成本機 `local/fontconfig.conf` 指向包內 `jf-openhuninn-2.1.ttf`，使零系統中文字型環境亦能顯示清晰繁中啟動頁。
+    - `tools/wou_launcher.py` 於 Linux 下自動提高 HiDPI `tk scaling`（1.75／1.55）、支援 X11 `<Button-4>`/`<Button-5>` 滾輪與依滑鼠位置開窗（避開不規則多螢幕死角）。
+    - 已於本機 Ubuntu 26.04 LTS（WSL2 / WSLg）完成 `ldd` 0 缺庫、Tk Xft 粉圓中文渲染與 SE／MD 雙作實機啟動驗證，並經真實 Linux 玩家實機測試回報 OK！
 - **Stale Binary 防呆機制（`9776ed8`）**：
   - `tools/package_release.py` 打包前強制驗證 `dosbox-x` 內含 `WOU_ZH_ENABLED` 與 `WOU_ZH_GAMEPAD` 標記，且檔案 mtime 不得早於 `runtime/dosboxx/wou_zh*` 原始檔，防止跨機拉碼後誤包舊版二進位檔。
 - **目前 GitHub Release 頁已上架資產（[`v1.0.0-beta.1` Release](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1)）**：
   - `Worlds-of-Ultima-zhTW-v1.0.1-win64.zip`（28.3 MB，SHA-256 `8c5e3a02c5f8...`）：最新重編 `dosbox-x.exe`（含 XInput 手把）＋100% PSF 官方簽章 Python 3.12.10/Tk＋粉圓字型＋雙作翻譯包。
   - `Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip`（39.2 MB，SHA-256 `0d5d2fdd7e36...`，CI Run `#46273866452`）：靜態 SDL2 `dosbox-x`＋免安裝 Python 3.12.16/Tk/Pillow＋粉圓字型＋雙作翻譯包。
-  - `README.md` 與 `docs/RELEASE_NOTES_v1.0.0-beta.1.md` 已附上 8 張實機展示截圖並同步最新 `v1.0.1` 檔名與雙平台操作教學。
+  - `Worlds-of-Ultima-zhTW-v1.0.1-linux-x64.tar.gz`（48.6 MiB，SHA-256 `6e9a331a0080...`，CI Run `#46827705518`＋最新 `wou_launcher.py`）：SDL2 + FreeType `dosbox-x`＋Xft Tk 9.0.4 免安裝 Python 3.12.16/Pillow＋粉圓字型＋雙作翻譯包。
+  - `README.md` 與 `docs/RELEASE_NOTES_v1.0.0-beta.1.md` 已附上 8 張實機展示截圖並同步三平台 `v1.0.1` 檔名與操作教學。
 
 ---
 

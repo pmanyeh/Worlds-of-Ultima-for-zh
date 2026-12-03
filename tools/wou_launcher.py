@@ -617,8 +617,35 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             super().__init__()
             self.title("創世紀外傳 繁體中文版 — 啟動器與設定")
             self.configure(bg=BG)
+            win_w, win_h = 1240, 860
+            if sys.platform.startswith("linux"):
+                try:
+                    cur_scale = float(self.tk.call("tk", "scaling"))
+                    sw = int(self.winfo_screenwidth())
+                    sh = int(self.winfo_screenheight())
+                    # Linux X11 / WSLg often reports 96 DPI (scaling=1.333) even on HiDPI monitors;
+                    # bump Tk font scaling so Traditional Chinese UI text stays crisp and comfortable.
+                    target_scale = 1.75 if (sw >= 2400 or sh >= 1500) else 1.55
+                    if cur_scale < target_scale:
+                        self.tk.call("tk", "scaling", target_scale)
+                    if target_scale >= 1.7:
+                        win_w, win_h = 1380, 940
+                except Exception:
+                    pass
             self.minsize(1040, 740)
-            self.geometry("1240x860")
+            geom = f"{win_w}x{win_h}"
+            if sys.platform.startswith("linux") and not headless_test:
+                try:
+                    px, py = self.winfo_pointerxy()
+                    sw = int(self.winfo_screenwidth())
+                    sh = int(self.winfo_screenheight())
+                    if px >= 0 and py >= 0 and sw > 0 and sh > 0:
+                        wx = max(0, min(sw - win_w, px - win_w // 2))
+                        wy = max(0, min(sh - win_h, py - win_h // 2))
+                        geom = f"{win_w}x{win_h}+{wx}+{wy}"
+                except Exception:
+                    pass
+            self.geometry(geom)
             if headless_test:
                 self.withdraw()
 
