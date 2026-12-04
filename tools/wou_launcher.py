@@ -30,8 +30,12 @@ PLAY_SCRIPT = ROOT / "scripts" / "play_wou_zhtw.ps1"
 PLAY_SCRIPT_SH = ROOT / "scripts" / "play_wou_zhtw.sh"
 README_PATH = ROOT / "README.md"
 
-LAUNCHER_VERSION = "v1.0.0-beta.1"
+LAUNCHER_VERSION = "v1.0.2"
 ISSUES_URL = "https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/issues"
+
+# Platform-aware UI font families (macOS PingFang TC / Menlo; Windows/Linux JhengHei / Consolas)
+UI_FONT = "PingFang TC" if sys.platform == "darwin" else "Microsoft JhengHei UI"
+MONO_FONT = "Menlo" if sys.platform == "darwin" else "Consolas"
 
 # Palette matching Ultima Underworld zh-TW front page
 BG = "#15110D"
@@ -258,8 +262,28 @@ def macos_app_game_dir(gid: str, app_roots: tuple[Path, ...] = MACOS_APP_ROOTS) 
     return ""
 
 
-def probe_game_dir(gid: str, game_dir: str) -> tuple[bool, str, str]:
+def _check_subdir_hashes(sub: Path, meta: dict[str, Any]) -> tuple[bool, bool, bool, bool]:
+    """Return (has_game, game_ok, has_launch, launch_ok) for a SAVAGE/ or MARTIAN/ dir."""
+    game_exe = _find_child_ci(sub, meta["game_exe"])
+    has_game = game_exe is not None and game_exe.is_file()
+    game_ok = has_game and sha256_file(game_exe) == meta["game_sha256"]
+
+    launch_exe = _find_child_ci(sub, meta["launch_exe"])
+    has_launch = launch_exe is not None and launch_exe.is_file()
+    launch_ok = has_launch and sha256_file(launch_exe) == meta["launch_sha256"]
+    return has_game, game_ok, has_launch, launch_ok
+
+
+def probe_game_dir(
+    gid: str,
+    game_dir: str,
+    *,
+    work_root: Path | None = None,
+) -> tuple[bool, str, str]:
     """Validate a GOG game directory (or existing isolated play copy).
+
+    Verifies BOTH GAME.EXE and SAVAGE.EXE/MARTIAN.EXE against the GOG SHA-256
+    allowlist so the GUI status always agrees with the launch script guard.
 
     Returns (is_ready, status_text, resolved_path_display).
     """
@@ -279,21 +303,25 @@ def probe_game_dir(gid: str, game_dir: str) -> tuple[bool, str, str]:
     for base in candidates:
         sub = _find_child_ci(base, meta["subdir"])
         if sub is not None and sub.is_dir():
-            exe = _find_child_ci(sub, meta["game_exe"])
-            if exe is not None and exe.is_file():
-                actual = sha256_file(exe)
-                if actual == meta["game_sha256"]:
+            has_game, game_ok, has_launch, launch_ok = _check_subdir_hashes(sub, meta)
+            if has_game:
+                if game_ok and launch_ok:
                     return True, "GOG 原版已驗證（SHA-256 吻合）", str(base)
+                if game_ok and not has_launch:
+                    return True, f"已找到遊戲，但缺少 {meta['launch_exe']}（無法啟動標題選單）", str(base)
+                if game_ok and not launch_ok:
+                    return True, f"已找到遊戲，但 {meta['launch_exe']} 非 GOG 標準雜湊（中文模式將拒絕啟動）", str(base)
+                if not game_ok and launch_ok:
+                    return True, f"已找到遊戲，但 {meta['game_exe']} 非 GOG 標準雜湊（將回退英文）", str(base)
                 return True, "已找到遊戲（非 GOG 標準雜湊，將回退英文）", str(base)
 
     # Check if an already-initialized isolated player copy exists under local/play/{gid}
-    work_sub = _find_child_ci(ROOT / "local" / "play" / gid, meta["subdir"])
+    wdir = work_root if work_root is not None else (ROOT / "local" / "play" / gid)
+    work_sub = _find_child_ci(wdir, meta["subdir"])
     if work_sub is not None and work_sub.is_dir():
-        work_exe = _find_child_ci(work_sub, meta["game_exe"])
-        if work_exe is not None and work_exe.is_file():
-            actual = sha256_file(work_exe)
-            if actual == meta["game_sha256"]:
-                return True, "已就緒（本機隔離工作副本已驗證）", str(work_sub.parent)
+        has_game, game_ok, _has_launch, launch_ok = _check_subdir_hashes(work_sub, meta)
+        if has_game and game_ok and launch_ok:
+            return True, "已就緒（本機隔離工作副本已驗證）", str(work_sub.parent)
 
     sep = "\\" if sys.platform == "win32" else "/"
     if game_dir:
@@ -612,6 +640,114 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
         except Exception:
             pass
 
+    def make_button(
+        parent: tk.Misc,
+        *,
+        text: str,
+        command: Any,
+        bg: str = BTN_BG,
+        fg: str = TEXT,
+        activebackground: str = PANEL_HOVER,
+        activeforeground: str | None = None,
+        font: tuple[Any, ...] = (UI_FONT, 10),
+        width: int | None = None,
+        padx: int = 12,
+        pady: int = 6,
+        bordercolor: str | None = DIM_GOLD,
+        cursor: str = "hand2",
+    ) -> tk.Widget:
+        """Cross-platform styled flat button.
+
+        macOS Aqua ignores `bg` on native `tk.Button` and forces a bright white capsule,
+        making light/gold text illegible. Using a styled `tk.Label` on macOS preserves exact
+        dark-theme background colors, border highlights, and hover/press states.
+        """
+        hover_fg = activeforeground if activeforeground is not None else fg
+        if sys.platform == "darwin":
+            mac_cursor = "pointinghand" if cursor == "hand2" else cursor
+            kw: dict[str, Any] = {
+                "text": text,
+                "bg": bg,
+                "fg": fg,
+                "font": font,
+                "padx": padx,
+                "pady": pady,
+                "cursor": mac_cursor,
+                "anchor": "center",
+                "takefocus": 1,
+            }
+            if width is not None:
+                kw["width"] = width
+            if bordercolor:
+                kw["highlightthickness"] = 1
+                kw["highlightbackground"] = bordercolor
+                kw["highlightcolor"] = GOLD
+            else:
+                kw["highlightthickness"] = 0
+
+            lbl = tk.Label(parent, **kw)
+            lbl._is_hovered = False  # type: ignore[attr-defined]
+            lbl._is_pressed = False  # type: ignore[attr-defined]
+
+            def _on_enter(_e: Any) -> None:
+                lbl._is_hovered = True  # type: ignore[attr-defined]
+                lbl.configure(bg=activebackground, fg=hover_fg)
+
+            def _on_leave(_e: Any) -> None:
+                lbl._is_hovered = False  # type: ignore[attr-defined]
+                lbl._is_pressed = False  # type: ignore[attr-defined]
+                lbl.configure(bg=bg, fg=fg)
+
+            def _on_press(_e: Any) -> None:
+                lbl._is_pressed = True  # type: ignore[attr-defined]
+                lbl.configure(bg=activebackground, fg=hover_fg)
+
+            def _on_release(e: Any) -> None:
+                was_pressed = getattr(lbl, "_is_pressed", False)
+                lbl._is_pressed = False  # type: ignore[attr-defined]
+                inside = 0 <= e.x <= lbl.winfo_width() and 0 <= e.y <= lbl.winfo_height()
+                if inside:
+                    lbl.configure(bg=activebackground, fg=hover_fg)
+                    if was_pressed and callable(command):
+                        command()
+                else:
+                    lbl.configure(bg=bg, fg=fg)
+
+            def _on_key(_e: Any) -> None:
+                if callable(command):
+                    command()
+
+            lbl.bind("<Enter>", _on_enter)
+            lbl.bind("<Leave>", _on_leave)
+            lbl.bind("<ButtonPress-1>", _on_press)
+            lbl.bind("<ButtonRelease-1>", _on_release)
+            lbl.bind("<Return>", _on_key)
+            lbl.bind("<space>", _on_key)
+            return lbl
+
+        btn_kw: dict[str, Any] = {
+            "text": text,
+            "bg": bg,
+            "fg": fg,
+            "activebackground": activebackground,
+            "activeforeground": hover_fg,
+            "font": font,
+            "relief": "flat",
+            "bd": 0,
+            "padx": padx,
+            "pady": pady,
+            "cursor": cursor,
+            "command": command,
+        }
+        if width is not None:
+            btn_kw["width"] = width
+        if bordercolor:
+            btn_kw["highlightthickness"] = 1
+            btn_kw["highlightbackground"] = bordercolor
+        else:
+            btn_kw["highlightthickness"] = 0
+        return tk.Button(parent, **btn_kw)
+
     class WouLauncherApp(tk.Tk):
         def __init__(self) -> None:
             super().__init__()
@@ -740,14 +876,14 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text="創世紀外傳 繁體中文版",
                 bg=BG,
                 fg=GOLD,
-                font=("Microsoft JhengHei UI", 26, "bold"),
+                font=(UI_FONT, 26, "bold"),
             ).pack()
             tk.Label(
                 header,
                 text=f"Worlds of Ultima: SE ＋ MD　　版本 {LAUNCHER_VERSION}　　選一款遊戲開始或進行個別設定",
                 bg=BG,
                 fg=GREY,
-                font=("Microsoft JhengHei UI", 11),
+                font=(UI_FONT, 11),
             ).pack(pady=(4, 0))
 
             # Pack bottom footer & hint FIRST so they are never clipped on tight/High-DPI screens
@@ -759,20 +895,17 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 ("回報問題", lambda: webbrowser.open(ISSUES_URL)),
                 ("結束", self.destroy),
             ):
-                tk.Button(
+                make_button(
                     footer,
                     text=label,
                     bg=BTN_BG,
                     fg=TEXT,
                     activebackground=PANEL_HOVER,
                     activeforeground=GOLD,
-                    font=("Microsoft JhengHei UI", 11),
-                    relief="flat",
+                    font=(UI_FONT, 11),
                     width=14,
                     pady=7,
-                    highlightthickness=1,
-                    highlightbackground=DIM_GOLD,
-                    cursor="hand2",
+                    bordercolor=DIM_GOLD,
                     command=cmd,
                 ).pack(side="left", padx=10)
 
@@ -781,7 +914,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text="滑鼠點選或用 ← → 選擇遊戲，Enter 開始，Esc 結束（兩款遊戲設定各自獨立保存）",
                 bg=BG,
                 fg=GREY,
-                font=("Microsoft JhengHei UI", 9),
+                font=(UI_FONT, 9),
             ).pack(side="bottom", pady=(2, 8))
 
             cards_row = tk.Frame(self.home_frame, bg=BG)
@@ -827,7 +960,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     text=meta["name"],
                     bg=meta["badge_color"],
                     fg=TEXT,
-                    font=("Microsoft JhengHei UI", 19, "bold"),
+                    font=(UI_FONT, 19, "bold"),
                 ).pack(pady=(2, 3))
                 tk.Label(
                     banner,
@@ -841,7 +974,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     text=meta["tagline"],
                     bg=meta["badge_color"],
                     fg="#D8CEC0",
-                    font=("Microsoft JhengHei UI", 9),
+                    font=(UI_FONT, 9),
                     justify="center",
                     wraplength=460,
                 )
@@ -853,7 +986,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     text="",
                     bg=PANEL,
                     fg=OK_GREEN,
-                    font=("Microsoft JhengHei UI", 10, "bold"),
+                    font=(UI_FONT, 10, "bold"),
                     anchor="w",
                 )
                 status_lbl.pack(fill="x", pady=(2, 2))
@@ -863,7 +996,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     text="",
                     bg=PANEL,
                     fg=GREY,
-                    font=("Consolas", 9),
+                    font=(MONO_FONT, 9),
                     anchor="w",
                     wraplength=460,
                     justify="left",
@@ -875,7 +1008,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     text="",
                     bg=INPUT_BG,
                     fg=TEXT,
-                    font=("Microsoft JhengHei UI", 9),
+                    font=(UI_FONT, 9),
                     padx=10,
                     pady=7,
                     anchor="w",
@@ -900,36 +1033,30 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 btn_row.columnconfigure(0, weight=3)
                 btn_row.columnconfigure(1, weight=2)
 
-                play_btn = tk.Button(
+                play_btn = make_button(
                     btn_row,
                     text="▶  開始遊戲",
                     bg=BTN_PRIMARY_BG,
                     fg="#FFF8E8",
                     activebackground=BTN_PRIMARY_HOVER,
                     activeforeground="#FFFFFF",
-                    font=("Microsoft JhengHei UI", 12, "bold"),
-                    relief="flat",
-                    bd=0,
+                    font=(UI_FONT, 12, "bold"),
                     pady=10,
-                    cursor="hand2",
+                    bordercolor=GOLD,
                     command=lambda g=gid: self._launch_game(g),
                 )
                 play_btn.grid(row=0, column=0, sticky="ew", padx=(0, 8))
 
-                cfg_btn = tk.Button(
+                cfg_btn = make_button(
                     btn_row,
                     text="⚙  遊戲設定",
                     bg=BTN_BG,
                     fg=GOLD,
                     activebackground=PANEL_HOVER,
                     activeforeground=GOLD,
-                    font=("Microsoft JhengHei UI", 11, "bold"),
-                    relief="flat",
-                    bd=0,
+                    font=(UI_FONT, 11, "bold"),
                     pady=10,
-                    highlightthickness=1,
-                    highlightbackground=DIM_GOLD,
-                    cursor="hand2",
+                    bordercolor=DIM_GOLD,
                     command=lambda g=gid: self.show_settings(g),
                 )
                 cfg_btn.grid(row=0, column=1, sticky="ew")
@@ -957,9 +1084,10 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 cfg = self.settings[gid]
                 ready, st_text, resolved = probe_game_dir(gid, str(cfg.get("game_dir", "")))
                 refs = self._card_refs[gid]
+                is_verified = ready and ("已驗證" in st_text)
                 refs["status_lbl"].configure(
                     text=("● " + st_text),
-                    fg=OK_GREEN if ready else WARN_AMBER,
+                    fg=OK_GREEN if is_verified else WARN_AMBER,
                 )
                 disp_path = resolved.replace("\\", "/") if resolved else "尚未指定"
                 refs["path_lbl"].configure(text=f"遊戲位置：{disp_path}")
@@ -981,20 +1109,17 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             topbar = tk.Frame(page, bg=PANEL, padx=20, pady=12)
             topbar.pack(fill="x")
 
-            tk.Button(
+            make_button(
                 topbar,
                 text="← 返回首頁",
                 bg=BTN_BG,
                 fg=TEXT,
                 activebackground=PANEL_HOVER,
                 activeforeground=GOLD,
-                font=("Microsoft JhengHei UI", 10, "bold"),
-                relief="flat",
+                font=(UI_FONT, 10, "bold"),
                 padx=12,
                 pady=5,
-                highlightthickness=1,
-                highlightbackground=DIM_GOLD,
-                cursor="hand2",
+                bordercolor=DIM_GOLD,
                 command=self.show_home,
             ).pack(side="left")
 
@@ -1003,23 +1128,20 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text=f"⚙  {meta['name']} — 遊戲設定",
                 bg=PANEL,
                 fg=GOLD,
-                font=("Microsoft JhengHei UI", 15, "bold"),
+                font=(UI_FONT, 15, "bold"),
             ).pack(side="left", padx=18)
 
-            tk.Button(
+            make_button(
                 topbar,
                 text=f"切換至 {other_short} 設定 ⇄",
                 bg=BTN_BG,
                 fg=GOLD,
                 activebackground=PANEL_HOVER,
                 activeforeground=GOLD,
-                font=("Microsoft JhengHei UI", 10),
-                relief="flat",
+                font=(UI_FONT, 10),
                 padx=12,
                 pady=5,
-                highlightthickness=1,
-                highlightbackground=DIM_GOLD,
-                cursor="hand2",
+                bordercolor=DIM_GOLD,
                 command=lambda o=other: self.show_settings(o),
             ).pack(side="right")
 
@@ -1053,7 +1175,8 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             # Mousewheel scrolling inside settings page (Windows/macOS + Linux X11)
             def _on_wheel(e: Any) -> None:
                 if self.current_page == gid:
-                    canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+                    delta = int(-1 * (e.delta / 120)) if abs(e.delta) >= 120 else (-1 if e.delta > 0 else 1)
+                    canvas.yview_scroll(delta, "units")
 
             def _on_wheel_linux(delta: int) -> None:
                 if self.current_page == gid:
@@ -1108,7 +1231,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     text=title,
                     bg=PANEL,
                     fg=GOLD,
-                    font=("Microsoft JhengHei UI", 12, "bold"),
+                    font=(UI_FONT, 12, "bold"),
                     anchor="w",
                 ).pack(fill="x", pady=(0, 10))
                 return sec
@@ -1124,7 +1247,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text="GOG 原版遊戲資料夾：",
                 bg=PANEL,
                 fg=TEXT,
-                font=("Microsoft JhengHei UI", 10),
+                font=(UI_FONT, 10),
                 width=22,
                 anchor="w",
             ).pack(side="left")
@@ -1137,20 +1260,17 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 relief="flat",
                 highlightthickness=1,
                 highlightbackground=DIM_GOLD,
-                font=("Consolas", 10),
+                font=(MONO_FONT, 10),
             ).pack(side="left", fill="x", expand=True, ipady=4, padx=(0, 8))
-            tk.Button(
+            make_button(
                 r_dir,
                 text="瀏覽…",
                 bg=BTN_BG,
                 fg=GOLD,
                 activebackground=PANEL_HOVER,
-                relief="flat",
                 padx=12,
                 pady=4,
-                highlightthickness=1,
-                highlightbackground=DIM_GOLD,
-                cursor="hand2",
+                bordercolor=DIM_GOLD,
                 command=lambda g=gid: self._browse_game_dir(g),
             ).pack(side="left")
 
@@ -1159,7 +1279,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text="",
                 bg=PANEL,
                 fg=GREY,
-                font=("Microsoft JhengHei UI", 9),
+                font=(UI_FONT, 9),
                 anchor="w",
             )
             dir_status.pack(fill="x", padx=(186, 0), pady=(2, 8))
@@ -1174,7 +1294,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text="中文字型（TTF/OTF）：",
                 bg=PANEL,
                 fg=TEXT,
-                font=("Microsoft JhengHei UI", 10),
+                font=(UI_FONT, 10),
                 width=22,
                 anchor="w",
             ).pack(side="left")
@@ -1183,22 +1303,19 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 textvariable=v["font_path"],
                 values=discover_system_fonts(self.settings[gid].get("font_path", "")),
                 style="Wou.TCombobox",
-                font=("Consolas", 10),
+                font=(MONO_FONT, 10),
             )
             font_combo.pack(side="left", fill="x", expand=True, ipady=2, padx=(0, 8))
             widgets["font_combo"] = font_combo
-            tk.Button(
+            make_button(
                 r_font,
                 text="選擇字型…",
                 bg=BTN_BG,
                 fg=GOLD,
                 activebackground=PANEL_HOVER,
-                relief="flat",
                 padx=12,
                 pady=4,
-                highlightthickness=1,
-                highlightbackground=DIM_GOLD,
-                cursor="hand2",
+                bordercolor=DIM_GOLD,
                 command=lambda g=gid, key="font_path": self._browse_font(g, key),
             ).pack(side="left")
 
@@ -1233,7 +1350,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     text="開場字幕卡字型（選填）：",
                     bg=PANEL,
                     fg=TEXT,
-                    font=("Microsoft JhengHei UI", 10),
+                    font=(UI_FONT, 10),
                     width=22,
                     anchor="w",
                 ).pack(side="left")
@@ -1246,20 +1363,17 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     relief="flat",
                     highlightthickness=1,
                     highlightbackground=DIM_GOLD,
-                    font=("Consolas", 10),
+                    font=(MONO_FONT, 10),
                 ).pack(side="left", fill="x", expand=True, ipady=4, padx=(0, 8))
-                tk.Button(
+                make_button(
                     r_tf,
                     text="選擇字型…",
                     bg=BTN_BG,
                     fg=GOLD,
                     activebackground=PANEL_HOVER,
-                    relief="flat",
                     padx=12,
                     pady=4,
-                    highlightthickness=1,
-                    highlightbackground=DIM_GOLD,
-                    cursor="hand2",
+                    bordercolor=DIM_GOLD,
                     command=lambda g=gid, key="title_font_path": self._browse_font(g, key),
                 ).pack(side="left")
                 tk.Label(
@@ -1267,7 +1381,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     text="留空時自動偵測 Windows 內建 NotoSerifTC-VF（粗體）→ 標楷體 → 細明體，用於 MD 開場 6 張金色默片字幕卡。",
                     bg=PANEL,
                     fg=GREY,
-                    font=("Microsoft JhengHei UI", 9),
+                    font=(UI_FONT, 9),
                     anchor="w",
                 ).pack(fill="x", padx=(186, 0), pady=(2, 0))
 
@@ -1281,7 +1395,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text="語言模式：",
                 bg=PANEL,
                 fg=TEXT,
-                font=("Microsoft JhengHei UI", 10),
+                font=(UI_FONT, 10),
                 width=18,
                 anchor="w",
             ).pack(side="left")
@@ -1296,7 +1410,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     selectcolor=INPUT_BG,
                     activebackground=PANEL,
                     activeforeground=GOLD,
-                    font=("Microsoft JhengHei UI", 10),
+                    font=(UI_FONT, 10),
                 ).pack(side="left", padx=(0, 20))
 
             r_scale = tk.Frame(s2, bg=PANEL)
@@ -1306,7 +1420,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text="視窗倍率：",
                 bg=PANEL,
                 fg=TEXT,
-                font=("Microsoft JhengHei UI", 10),
+                font=(UI_FONT, 10),
                 width=18,
                 anchor="w",
             ).pack(side="left")
@@ -1326,7 +1440,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     selectcolor=INPUT_BG,
                     activebackground=PANEL,
                     activeforeground=GOLD,
-                    font=("Microsoft JhengHei UI", 10),
+                    font=(UI_FONT, 10),
                 ).pack(side="left", padx=(0, 14))
 
             self._add_checkbox(
@@ -1352,7 +1466,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text="滑鼠操作模式：",
                 bg=PANEL,
                 fg=TEXT,
-                font=("Microsoft JhengHei UI", 10),
+                font=(UI_FONT, 10),
                 width=18,
                 anchor="w",
             ).pack(side="left")
@@ -1370,7 +1484,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     selectcolor=INPUT_BG,
                     activebackground=PANEL,
                     activeforeground=GOLD,
-                    font=("Microsoft JhengHei UI", 10),
+                    font=(UI_FONT, 10),
                     command=lambda g=gid: self._sync_u7_sub_state(g),
                 ).pack(side="left", padx=(0, 18))
 
@@ -1453,37 +1567,31 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
 
             r_save_btn = tk.Frame(s4, bg=PANEL)
             r_save_btn.pack(fill="x", pady=(6, 0))
-            tk.Button(
+            make_button(
                 r_save_btn,
                 text="📂 開啟本遊戲隔離存檔資料夾",
                 bg=BTN_BG,
                 fg=TEXT,
                 activebackground=PANEL_HOVER,
                 activeforeground=GOLD,
-                font=("Microsoft JhengHei UI", 10),
-                relief="flat",
+                font=(UI_FONT, 10),
                 padx=12,
                 pady=5,
-                highlightthickness=1,
-                highlightbackground=DIM_GOLD,
-                cursor="hand2",
+                bordercolor=DIM_GOLD,
                 command=lambda g=gid: self._open_save_dir(g),
             ).pack(side="left")
 
-            tk.Button(
+            make_button(
                 r_save_btn,
                 text="🔄 備份並重設存檔（開新遊戲）",
                 bg=BTN_BG,
                 fg=WARN_AMBER,
                 activebackground=PANEL_HOVER,
                 activeforeground="#FFD9B8",
-                font=("Microsoft JhengHei UI", 10),
-                relief="flat",
+                font=(UI_FONT, 10),
                 padx=12,
                 pady=5,
-                highlightthickness=1,
-                highlightbackground=DIM_GOLD,
-                cursor="hand2",
+                bordercolor=DIM_GOLD,
                 command=lambda g=gid: self._backup_and_reset_save(g),
             ).pack(side="left", padx=(10, 0))
 
@@ -1513,7 +1621,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text=meta["cheat_notes"],
                 bg=INPUT_BG,
                 fg="#CFC4B2",
-                font=("Microsoft JhengHei UI", 9),
+                font=(UI_FONT, 9),
                 justify="left",
                 anchor="w",
                 padx=12,
@@ -1526,49 +1634,44 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             bot = tk.Frame(page, bg=PANEL, padx=24, pady=12)
             bot.pack(fill="x")
 
-            tk.Button(
+            make_button(
                 bot,
                 text="恢復此遊戲預設值",
                 bg=BTN_BG,
                 fg=WARN_AMBER,
                 activebackground=PANEL_HOVER,
-                font=("Microsoft JhengHei UI", 10),
-                relief="flat",
+                font=(UI_FONT, 10),
                 padx=14,
                 pady=7,
-                highlightthickness=1,
-                highlightbackground=DIM_GOLD,
-                cursor="hand2",
+                bordercolor=DIM_GOLD,
                 command=lambda g=gid: self._reset_game_settings(g),
             ).pack(side="left")
 
-            tk.Button(
+            make_button(
                 bot,
                 text="▶  儲存並開始遊戲",
                 bg=BTN_PRIMARY_BG,
                 fg="#FFF8E8",
                 activebackground=BTN_PRIMARY_HOVER,
-                font=("Microsoft JhengHei UI", 11, "bold"),
-                relief="flat",
+                activeforeground="#FFFFFF",
+                font=(UI_FONT, 11, "bold"),
                 padx=18,
                 pady=7,
-                cursor="hand2",
+                bordercolor=GOLD,
                 command=lambda g=gid: self._save_and_launch(g),
             ).pack(side="right", padx=(10, 0))
 
-            tk.Button(
+            make_button(
                 bot,
                 text="💾 儲存設定",
                 bg=BTN_BG,
                 fg=GOLD,
                 activebackground=PANEL_HOVER,
-                font=("Microsoft JhengHei UI", 11, "bold"),
-                relief="flat",
+                activeforeground=GOLD,
+                font=(UI_FONT, 11, "bold"),
                 padx=18,
                 pady=7,
-                highlightthickness=1,
-                highlightbackground=GOLD,
-                cursor="hand2",
+                bordercolor=GOLD,
                 command=lambda g=gid: self._save_from_ui(g, show_toast=True),
             ).pack(side="right")
 
@@ -1592,7 +1695,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 activebackground=bg_color,
                 activeforeground=GOLD,
                 disabledforeground="#665E54",
-                font=("Microsoft JhengHei UI", 10, "bold"),
+                font=(UI_FONT, 10, "bold"),
                 anchor="w",
             )
             cb.pack(fill="x")
@@ -1601,7 +1704,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 text=desc,
                 bg=bg_color,
                 fg=GREY,
-                font=("Microsoft JhengHei UI", 9),
+                font=(UI_FONT, 9),
                 anchor="w",
                 wraplength=860,
                 justify="left",
@@ -1679,7 +1782,11 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             gdir = self.settings_vars[gid]["game_dir"].get().strip()
             ready, text, _ = probe_game_dir(gid, gdir)
             lbl = self.settings_widgets[gid]["dir_status"]
-            lbl.configure(text=("✓ " + text) if ready else ("⚠ " + text), fg=OK_GREEN if ready else WARN_AMBER)
+            is_verified = ready and ("已驗證" in text)
+            lbl.configure(
+                text=("✓ " + text) if is_verified else ("⚠ " + text),
+                fg=OK_GREEN if is_verified else WARN_AMBER,
+            )
 
         def _update_font_preview(self, gid: str) -> None:
             fpath = self.settings_vars[gid]["font_path"].get().strip()
@@ -1701,7 +1808,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 image="",
                 text=(sample + ("（字型檔未找到，將使用預設顯示）" if fpath and not Path(fpath).is_file() else "")),
                 fg=TEXT if (not fpath or Path(fpath).is_file()) else WARN_AMBER,
-                font=("Microsoft JhengHei UI", 11),
+                font=(UI_FONT, 11),
             )
 
         def _browse_game_dir(self, gid: str) -> None:

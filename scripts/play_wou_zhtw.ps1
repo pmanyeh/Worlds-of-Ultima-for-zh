@@ -308,47 +308,108 @@ if ($Mode -eq "zh") {
     }
 }
 
+function Resolve-GameSubdir {
+    param([string]$BaseDir, [string]$SubdirName)
+    if ([string]::IsNullOrWhiteSpace($BaseDir) -or !(Test-Path $BaseDir)) { return "" }
+    $direct = Join-Path $BaseDir $SubdirName
+    if (Test-Path -Path $direct -PathType Container) { return $direct }
+    if ((Split-Path -Leaf $BaseDir).ToUpperInvariant() -eq $SubdirName.ToUpperInvariant() -and (Test-Path -Path $BaseDir -PathType Container)) {
+        return $BaseDir
+    }
+    return ""
+}
+
+function Test-ExeSha256 {
+    param([string]$Dir, [string]$ExeName, [string]$ExpectedSha)
+    $p = Join-Path $Dir $ExeName
+    if (!(Test-Path -Path $p -PathType Leaf)) { return $false }
+    $actual = (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLowerInvariant()
+    return ($actual -eq $ExpectedSha)
+}
+
+function Sync-IsolatedWorkCopy {
+    param([string]$SrcSub, [string]$WorkSub, [string]$WorkDir)
+    New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $WorkSub | Out-Null
+    foreach ($item in @(Get-ChildItem -Path $SrcSub -Force)) {
+        if ($item.Name.ToUpperInvariant() -eq "SAVEGAME") { continue }
+        $dst = Join-Path $WorkSub $item.Name
+        if ($item.PSIsContainer) {
+            if (Test-Path $dst) { Remove-Item -Path $dst -Recurse -Force }
+            Copy-Item -Path $item.FullName -Destination $dst -Recurse -Force
+        } else {
+            Copy-Item -Path $item.FullName -Destination $dst -Force
+        }
+    }
+    $InitSaveSrc = Join-Path $SrcSub "SAVEGAME"
+    $WorkSaveDst = Join-Path $WorkSub "SAVEGAME"
+    if ((Test-Path -Path $InitSaveSrc -PathType Container) -and !(Test-Path -Path $WorkSaveDst)) {
+        Copy-Item -Path $InitSaveSrc -Destination $WorkSaveDst -Recurse -Force
+    }
+    $InitSaveDst = Join-Path $WorkDir "SAVEGAME_INIT"
+    if ((Test-Path -Path $InitSaveSrc -PathType Container) -and !(Test-Path -Path $InitSaveDst)) {
+        Copy-Item -Path $InitSaveSrc -Destination $InitSaveDst -Recurse -Force
+    }
+}
+
 # 5. Prepare isolated player working copy (separate from automated test local\work-copy; NEVER touches GOG dir)
 if ([string]::IsNullOrWhiteSpace($WorkDir)) {
     $WorkDir = Join-Path $Root "local\play\$Game"
 }
 $WorkSub = Join-Path $WorkDir $Info.subdir
-if (!(Test-Path (Join-Path $WorkSub $Info.game_exe))) {
-    if ([string]::IsNullOrWhiteSpace($GameDir) -or !(Test-Path $GameDir)) {
-        Write-Host "[ERROR] GOG directory not found for $($Info.title)." -ForegroundColor Red
-        Write-Host "Use the Launcher Settings page, or copy config\local.example.json to config\local.json and set gog_${Game}_dir."
-        exit 2
-    }
-    $SrcSub = Join-Path $GameDir $Info.subdir
-    if (!(Test-Path $SrcSub)) {
-        Write-Host "[ERROR] Missing $($Info.subdir) subfolder in GOG dir: $SrcSub" -ForegroundColor Red
+$SrcSub = Resolve-GameSubdir -BaseDir $GameDir -SubdirName $Info.subdir
+$WorkGamePath = Join-Path $WorkSub $Info.game_exe
+$WorkLaunchPath = Join-Path $WorkSub $Info.launch_exe
+
+$NeedsInit = !(Test-Path -Path $WorkGamePath -PathType Leaf) -or (!$DirectGame -and !(Test-Path -Path $WorkLaunchPath -PathType Leaf))
+if ($NeedsInit) {
+    if ([string]::IsNullOrWhiteSpace($SrcSub)) {
+        if ([string]::IsNullOrWhiteSpace($GameDir) -or !(Test-Path $GameDir)) {
+            Write-Host "[ERROR] GOG directory not found for $($Info.title)." -ForegroundColor Red
+            Write-Host "Use the Launcher Settings page, or copy config\local.example.json to config\local.json and set gog_${Game}_dir."
+        } else {
+            Write-Host "[ERROR] Missing $($Info.subdir) subfolder in GOG dir: $(Join-Path $GameDir $Info.subdir)" -ForegroundColor Red
+        }
         exit 2
     }
     Write-Host "[INIT] Creating clean isolated player copy (original GOG dir untouched): $WorkDir" -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
-    Copy-Item -Path $SrcSub -Destination $WorkSub -Recurse -Force
-    $InitSaveSrc = Join-Path $SrcSub "SAVEGAME"
-    $InitSaveDst = Join-Path $WorkDir "SAVEGAME_INIT"
-    if ((Test-Path $InitSaveSrc) -and !(Test-Path $InitSaveDst)) {
-        Copy-Item -Path $InitSaveSrc -Destination $InitSaveDst -Recurse -Force
+    Sync-IsolatedWorkCopy -SrcSub $SrcSub -WorkSub $WorkSub -WorkDir $WorkDir
+} elseif ($Mode -eq "zh") {
+    $WorkGameOk = Test-ExeSha256 -Dir $WorkSub -ExeName $Info.game_exe -ExpectedSha $Info.game_sha256
+    $WorkLaunchOk = $DirectGame -or (Test-ExeSha256 -Dir $WorkSub -ExeName $Info.launch_exe -ExpectedSha $Info.launch_sha256)
+    if ((!$WorkGameOk -or !$WorkLaunchOk) -and ![string]::IsNullOrWhiteSpace($SrcSub)) {
+        $SrcGameOk = Test-ExeSha256 -Dir $SrcSub -ExeName $Info.game_exe -ExpectedSha $Info.game_sha256
+        $SrcLaunchOk = $DirectGame -or (Test-ExeSha256 -Dir $SrcSub -ExeName $Info.launch_exe -ExpectedSha $Info.launch_sha256)
+        if ($SrcGameOk -and $SrcLaunchOk) {
+            Write-Host "[SYNC] Refreshing stale isolated copy from verified GOG dir (preserving SAVEGAME): $WorkDir" -ForegroundColor Cyan
+            Sync-IsolatedWorkCopy -SrcSub $SrcSub -WorkSub $WorkSub -WorkDir $WorkDir
+        }
     }
 }
 
-# 6. Verify EXE SHA-256 (Version Guard) - default boots official title menu (SAVAGE.EXE / MARTIAN.EXE)
+# 6. Verify EXE SHA-256 (Version Guard) - check both launcher EXE and GAME.EXE so in-game hooks match too
 $ExeName = if ($DirectGame) { $Info.game_exe } else { $Info.launch_exe }
-$ExpectedSha = if ($DirectGame) { $Info.game_sha256 } else { $Info.launch_sha256 }
-$TargetExePath = Join-Path $WorkSub $ExeName
-if (!(Test-Path $TargetExePath)) {
-    Write-Host "[ERROR] Missing executable in working copy: $TargetExePath" -ForegroundColor Red
-    exit 5
+$VerifyTargets = @()
+if (!$DirectGame) {
+    $VerifyTargets += @{ name = $Info.launch_exe; sha = $Info.launch_sha256 }
 }
-$ActualSha = (Get-FileHash -Algorithm SHA256 -Path $TargetExePath).Hash.ToLowerInvariant()
-if ($ActualSha -ne $ExpectedSha) {
-    Write-Host "[REJECT] Unsupported or modified $ExeName (SHA-256 mismatch):" -ForegroundColor Yellow
-    Write-Host "  Expected: $ExpectedSha"
-    Write-Host "  Actual  : $ActualSha"
-    Write-Host "Refusing to hook unknown binary. Pass -Mode en to launch unmodified English mode."
-    if ($Mode -eq "zh") { exit 6 }
+$VerifyTargets += @{ name = $Info.game_exe; sha = $Info.game_sha256 }
+
+foreach ($vt in $VerifyTargets) {
+    $TargetExePath = Join-Path $WorkSub $vt.name
+    if (!(Test-Path -Path $TargetExePath -PathType Leaf)) {
+        Write-Host "[ERROR] Missing executable in working copy: $TargetExePath" -ForegroundColor Red
+        exit 5
+    }
+    $ActualSha = (Get-FileHash -Algorithm SHA256 -Path $TargetExePath).Hash.ToLowerInvariant()
+    if ($ActualSha -ne $vt.sha) {
+        Write-Host "[REJECT] Unsupported or modified $($vt.name) (SHA-256 mismatch):" -ForegroundColor Yellow
+        Write-Host "  Path    : $TargetExePath"
+        Write-Host "  Expected: $($vt.sha)"
+        Write-Host "  Actual  : $ActualSha"
+        Write-Host "Refusing to hook unknown binary. Check your GOG directory in Settings, or pass -Mode en to launch unmodified English mode."
+        if ($Mode -eq "zh") { exit 6 }
+    }
 }
 
 # 7. Optional timestamped SAVEGAME backup

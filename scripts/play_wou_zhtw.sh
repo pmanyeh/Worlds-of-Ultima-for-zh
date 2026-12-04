@@ -404,11 +404,64 @@ sha256_of() {
     fi
 }
 
+test_exe_sha256() {
+    local dir="$1"
+    local name="$2"
+    local expected="$3"
+    local found
+    found="$(find_file_ci "$dir" "$name" || true)"
+    if [[ -z "$found" || ! -f "$found" ]]; then
+        return 1
+    fi
+    local actual
+    actual="$(sha256_of "$found")"
+    [[ "$actual" == "$expected" ]]
+}
+
+sync_isolated_work_copy() {
+    local src_sub="$1"
+    local work_sub="$2"
+    local work_dir="$3"
+    mkdir -p "$work_dir" "$work_sub"
+    local item base upper existing
+    for item in "$src_sub"/*; do
+        [[ -e "$item" ]] || continue
+        base="$(basename "$item")"
+        upper="$(printf '%s' "$base" | tr '[:lower:]' '[:upper:]')"
+        if [[ "$upper" == "SAVEGAME" ]]; then
+            continue
+        fi
+        existing="$(find_file_ci "$work_sub" "$base" || true)"
+        if [[ -n "$existing" && "$existing" != "$work_sub/$base" ]]; then
+            rm -f "$existing"
+        fi
+        rm -rf "$work_sub/$base"
+        cp -R "$item" "$work_sub/$base"
+    done
+    local init_save_src work_save_dst init_save_dst
+    init_save_src="$(find_subdir_ci "$src_sub" "SAVEGAME" || true)"
+    work_save_dst="$(find_subdir_ci "$work_sub" "SAVEGAME" || true)"
+    if [[ -n "$init_save_src" && -z "$work_save_dst" ]]; then
+        cp -R "$init_save_src" "$work_sub/SAVEGAME"
+    fi
+    init_save_dst="$work_dir/SAVEGAME_INIT"
+    if [[ -n "$init_save_src" && ! -d "$init_save_dst" ]]; then
+        cp -R "$init_save_src" "$init_save_dst"
+    fi
+}
+
 # 5. Prepare isolated player working copy (NEVER touches GOG originals)
 WORK_DIR="${WORK_DIR:-$ROOT/local/play/$GAME}"
 WORK_SUB="$WORK_DIR/$SUBDIR"
 
+NEEDS_INIT="0"
 if ! find_file_ci "$WORK_SUB" "$GAME_EXE" >/dev/null 2>&1; then
+    NEEDS_INIT="1"
+elif [[ "$DIRECT_GAME" != "1" ]] && ! find_file_ci "$WORK_SUB" "$LAUNCH_EXE" >/dev/null 2>&1; then
+    NEEDS_INIT="1"
+fi
+
+if [[ "$NEEDS_INIT" == "1" ]]; then
     if [[ -z "$GAME_DIR" || ! -e "$GAME_DIR" ]]; then
         echo "[ERROR] 找不到《$GAME_TITLE》的 GOG 原版遊戲資料夾。" >&2
         echo "請在啟動器點「遊戲設定」指定解壓後的 GOG 資料夾（內含 $SUBDIR/），" >&2
@@ -445,42 +498,66 @@ if ! find_file_ci "$WORK_SUB" "$GAME_EXE" >/dev/null 2>&1; then
     fi
 
     echo "[INIT] 建立乾淨的隔離工作副本（絕不修改 GOG 原版資料夾）：$WORK_DIR"
-    mkdir -p "$WORK_DIR"
-    rm -rf "$WORK_SUB"
-    cp -R "$SRC_SUB" "$WORK_SUB"
+    sync_isolated_work_copy "$SRC_SUB" "$WORK_SUB" "$WORK_DIR"
     rm -rf "$WORK_DIR/_inno_tmp"
-
-    INIT_SAVE_SRC="$(find_subdir_ci "$SRC_SUB" "SAVEGAME" || true)"
-    INIT_SAVE_DST="$WORK_DIR/SAVEGAME_INIT"
-    if [[ -n "$INIT_SAVE_SRC" && ! -d "$INIT_SAVE_DST" ]]; then
-        cp -R "$INIT_SAVE_SRC" "$INIT_SAVE_DST"
+elif [[ "$MODE" == "zh" ]]; then
+    WORK_OK="1"
+    if ! test_exe_sha256 "$WORK_SUB" "$GAME_EXE" "$GAME_SHA256"; then
+        WORK_OK="0"
+    elif [[ "$DIRECT_GAME" != "1" ]] && ! test_exe_sha256 "$WORK_SUB" "$LAUNCH_EXE" "$LAUNCH_SHA256"; then
+        WORK_OK="0"
+    fi
+    if [[ "$WORK_OK" == "0" && -n "$GAME_DIR" && -d "$GAME_DIR" ]]; then
+        SRC_SUB="$(find_subdir_ci "$GAME_DIR" "$SUBDIR" || true)"
+        if [[ -n "$SRC_SUB" && -d "$SRC_SUB" ]]; then
+            SRC_OK="1"
+            if ! test_exe_sha256 "$SRC_SUB" "$GAME_EXE" "$GAME_SHA256"; then
+                SRC_OK="0"
+            elif [[ "$DIRECT_GAME" != "1" ]] && ! test_exe_sha256 "$SRC_SUB" "$LAUNCH_EXE" "$LAUNCH_SHA256"; then
+                SRC_OK="0"
+            fi
+            if [[ "$SRC_OK" == "1" ]]; then
+                echo "[SYNC] 偵測到隔離副本執行檔雜湊不符，正在從已驗證的 GOG 目錄重新同步（保留 SAVEGAME）：$WORK_DIR"
+                sync_isolated_work_copy "$SRC_SUB" "$WORK_SUB" "$WORK_DIR"
+            fi
+        fi
     fi
 fi
 
-# 6. Verify EXE SHA-256 (Version Guard)
+# 6. Verify EXE SHA-256 (Version Guard) - check both launcher EXE and GAME.EXE
 if [[ "$DIRECT_GAME" == "1" ]]; then
     EXE_NAME="$GAME_EXE"
-    EXPECTED_SHA="$GAME_SHA256"
 else
     EXE_NAME="$LAUNCH_EXE"
-    EXPECTED_SHA="$LAUNCH_SHA256"
 fi
 
-TARGET_EXE_PATH="$(find_file_ci "$WORK_SUB" "$EXE_NAME" || true)"
-if [[ -z "$TARGET_EXE_PATH" || ! -f "$TARGET_EXE_PATH" ]]; then
-    echo "[ERROR] 隔離副本中找不到執行檔：$WORK_SUB/$EXE_NAME" >&2
-    exit 5
-fi
-ACTUAL_SHA="$(sha256_of "$TARGET_EXE_PATH")"
-if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
-    echo "[REJECT] 不支援或已遭修改的 $EXE_NAME（SHA-256 不吻合）：" >&2
-    echo "  Expected: $EXPECTED_SHA" >&2
-    echo "  Actual  : $ACTUAL_SHA" >&2
-    echo "為確保安全，拒絕掛載未知執行檔。若要以純原版英文啟動請加 --mode en。" >&2
-    if [[ "$MODE" == "zh" ]]; then
-        exit 6
+verify_work_exe() {
+    local check_name="$1"
+    local expected_sha="$2"
+    local target_exe_path
+    target_exe_path="$(find_file_ci "$WORK_SUB" "$check_name" || true)"
+    if [[ -z "$target_exe_path" || ! -f "$target_exe_path" ]]; then
+        echo "[ERROR] 隔離副本中找不到執行檔：$WORK_SUB/$check_name" >&2
+        exit 5
     fi
+    local actual_sha
+    actual_sha="$(sha256_of "$target_exe_path")"
+    if [[ "$actual_sha" != "$expected_sha" ]]; then
+        echo "[REJECT] 不支援或已遭修改的 $check_name（SHA-256 不吻合）：" >&2
+        echo "  Path    : $target_exe_path" >&2
+        echo "  Expected: $expected_sha" >&2
+        echo "  Actual  : $actual_sha" >&2
+        echo "為確保安全，拒絕掛載未知執行檔。請在設定頁確認 GOG 目錄，或加 --mode en 以純原版英文啟動。" >&2
+        if [[ "$MODE" == "zh" ]]; then
+            exit 6
+        fi
+    fi
+}
+
+if [[ "$DIRECT_GAME" != "1" ]]; then
+    verify_work_exe "$LAUNCH_EXE" "$LAUNCH_SHA256"
 fi
+verify_work_exe "$GAME_EXE" "$GAME_SHA256"
 
 # 7. Optional timestamped SAVEGAME backup
 SAVE_DIR="$(find_subdir_ci "$WORK_SUB" "SAVEGAME" || true)"

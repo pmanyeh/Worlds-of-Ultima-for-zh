@@ -19,9 +19,9 @@
 
 | 平台 | 下載檔名 | 根目錄啟動入口 |
 |---|---|---|
-| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
-| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
-| **Linux (x86_64 / Steam Deck)** | `Worlds-of-Ultima-zhTW-v1.0.1-linux-x64.tar.gz` | `開始遊玩_創世紀外傳繁中版.sh` |
+| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.2-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
+| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.2-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
+| **Linux (x86_64 / Steam Deck)** | `Worlds-of-Ultima-zhTW-v1.0.2-linux-x64.tar.gz` | `開始遊玩_創世紀外傳繁中版.sh` |
 
 ---
 
@@ -37,7 +37,7 @@
 ## 快速開始：Windows 10 / 11 (x64)
 
 1. 前往上方 GOG 連結免費領取並安裝《洪荒帝國》與／或《火星之旅》。
-2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.1-win64.zip`**。
+2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.2-win64.zip`**。
 3. 選擇以下任一種方式啟動（皆自動在隔離資料夾 `local\play\{se,md}` 執行，**絕不修改 GOG 原版資料夾**）：
    - **方式 A — 圖形化啟動器（推薦，已內附免安裝 Python 3.12 + Tk，免任何前置安裝）**：
      直接雙擊解壓縮根目錄的 [開始遊玩_創世紀外傳繁中版.bat](開始遊玩_創世紀外傳繁中版.bat) 即可開啟完整圖形化啟動頁！可為 SE／MD 分別指定 GOG 路徑、即時預覽繁中字型、調整視窗倍率／全螢幕，並逐項開關所有現代化功能與原版密技。
@@ -87,7 +87,7 @@
 
    > 自動偵測順序：`/Applications`（及 `~/Applications`）內的 GOG .app → `~/GOG Games/<遊戲名>`、`~/Games/<遊戲名>` → 直接放在 `~/GOG Games`、`~/Games` 或本啟動包上一層資料夾的 `SAVAGE/`、`MARTIAN/`。都找不到時會請您自行選擇資料夾。
 2. **下載、解壓並解除首次 Gatekeeper 隔離檢疫**：
-   下載並解壓 **`Worlds-of-Ultima-zhTW-v1.0.1-macos-arm64.zip`**；因本開源測試版未購買 Apple 付費公證憑證，請在「終端機（Terminal）」進入解壓後的資料夾執行一次：
+   下載並解壓 **`Worlds-of-Ultima-zhTW-v1.0.2-macos-arm64.zip`**；因本開源測試版未購買 Apple 付費公證憑證，請在「終端機（Terminal）」進入解壓後的資料夾執行一次：
    ```bash
    xattr -cr .
    ```
@@ -132,8 +132,8 @@ bash scripts/play_wou_zhtw.sh --game md --mode en
    - **方法 B**：透過 Heroic Games Launcher 安裝至 `~/Games/Heroic/`，或直接從 Windows 複製已安裝好的 `SAVAGE/`、`MARTIAN/` 資料夾至 `~/GOG Games/` 或 `~/Games/`。
 2. **下載並解壓縮壓縮包**：
    ```bash
-   tar -xzf Worlds-of-Ultima-zhTW-v1.0.1-linux-x64.tar.gz
-   cd Worlds-of-Ultima-zhTW-v1.0.1-linux-x64
+   tar -xzf Worlds-of-Ultima-zhTW-v1.0.2-linux-x64.tar.gz
+   cd Worlds-of-Ultima-zhTW-v1.0.2-linux-x64
    ```
 3. **啟動遊玩**：
    - **方式 A — 圖形化啟動頁（推薦）**：執行 [開始遊玩_創世紀外傳繁中版.sh](開始遊玩_創世紀外傳繁中版.sh)（終端機執行 `./開始遊玩_創世紀外傳繁中版.sh`）。自動以包內 Python + Tk（Xft 粉圓字型）開啟完整啟動頁與設定介面。

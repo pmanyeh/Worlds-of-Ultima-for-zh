@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools import wou_launcher as wl
 
@@ -225,6 +230,313 @@ class TestWouLauncherSettings(unittest.TestCase):
         self.assertIn("--game", cmd)
         self.assertIn("--game-dir", cmd)
         self.assertEqual(cmd[cmd.index("--game-dir") + 1], "/home/user/GOG Games/The Savage Empire")
+
+    def test_probe_game_dir_verifies_both_game_and_launch_exes(self) -> None:
+        good_game = b"SYNTH_SE_GAME_EXE"
+        good_launch = b"SYNTH_SE_SAVAGE_EXE"
+        bad_bytes = b"MODIFIED_BINARY"
+        good_game_sha = hashlib.sha256(good_game).hexdigest()
+        good_launch_sha = hashlib.sha256(good_launch).hexdigest()
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            gog_dir = root / "gog_se"
+            sub = gog_dir / "SAVAGE"
+            sub.mkdir(parents=True)
+            work_root = root / "isolated_se"
+
+            with mock.patch.dict(
+                wl.GAME_META["se"],
+                {"game_sha256": good_game_sha, "launch_sha256": good_launch_sha},
+            ):
+                # 1. Both match -> verified
+                (sub / "GAME.EXE").write_bytes(good_game)
+                (sub / "SAVAGE.EXE").write_bytes(good_launch)
+                ready, msg, _ = wl.probe_game_dir("se", str(gog_dir), work_root=work_root)
+                self.assertTrue(ready)
+                self.assertIn("已驗證", msg)
+
+                # 2. GAME.EXE matches, SAVAGE.EXE mismatches -> NOT verified
+                (sub / "SAVAGE.EXE").write_bytes(bad_bytes)
+                ready, msg, _ = wl.probe_game_dir("se", str(gog_dir), work_root=work_root)
+                self.assertTrue(ready)
+                self.assertIn("SAVAGE.EXE", msg)
+                self.assertNotIn("已驗證", msg)
+
+                # 3. GAME.EXE matches, SAVAGE.EXE missing -> NOT verified
+                (sub / "SAVAGE.EXE").unlink()
+                ready, msg, _ = wl.probe_game_dir("se", str(gog_dir), work_root=work_root)
+                self.assertTrue(ready)
+                self.assertIn("缺少 SAVAGE.EXE", msg)
+                self.assertNotIn("已驗證", msg)
+
+                # 4. SAVAGE.EXE matches, GAME.EXE mismatches -> NOT verified
+                (sub / "SAVAGE.EXE").write_bytes(good_launch)
+                (sub / "GAME.EXE").write_bytes(bad_bytes)
+                ready, msg, _ = wl.probe_game_dir("se", str(gog_dir), work_root=work_root)
+                self.assertTrue(ready)
+                self.assertIn("GAME.EXE", msg)
+                self.assertNotIn("已驗證", msg)
+
+                # 5. Isolated work copy fallback also requires both EXEs to match
+                wsub = work_root / "SAVAGE"
+                wsub.mkdir(parents=True)
+                (wsub / "GAME.EXE").write_bytes(good_game)
+                (wsub / "SAVAGE.EXE").write_bytes(bad_bytes)
+                ready, _msg, _ = wl.probe_game_dir("se", "", work_root=work_root)
+                self.assertFalse(ready)
+
+                (wsub / "SAVAGE.EXE").write_bytes(good_launch)
+                ready, msg, _ = wl.probe_game_dir("se", "", work_root=work_root)
+                self.assertTrue(ready)
+                self.assertIn("已驗證", msg)
+
+    @unittest.skipUnless(sys.platform == "win32", "PowerShell launcher test runs on Windows")
+    def test_ps1_refreshes_stale_work_copy_and_preserves_savegame(self) -> None:
+        good_game = b"SYNTH_GOG_SE_GAME_EXE"
+        good_launch = b"SYNTH_GOG_SE_SAVAGE_EXE"
+        stale_game = b"STALE_OLD_GAME_EXE"
+        stale_launch = b"STALE_OLD_SAVAGE_EXE"
+        good_game_sha = hashlib.sha256(good_game).hexdigest()
+        good_launch_sha = hashlib.sha256(good_launch).hexdigest()
+
+        orig_ps1 = (wl.ROOT / "scripts" / "play_wou_zhtw.ps1").read_text(encoding="utf-8")
+        patched_ps1 = orig_ps1.replace(wl.GAME_META["se"]["game_sha256"], good_game_sha).replace(
+            wl.GAME_META["se"]["launch_sha256"], good_launch_sha
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_root = Path(td)
+            scripts_dir = tmp_root / "scripts"
+            scripts_dir.mkdir(parents=True)
+            ps1_path = scripts_dir / "play_wou_zhtw.ps1"
+            ps1_path.write_text(patched_ps1, encoding="utf-8")
+
+            fake_font = tmp_root / "fake.ttf"
+            fake_font.write_bytes(b"TTF")
+            fake_dosbox = tmp_root / "fake_dosbox.cmd"
+            fake_dosbox.write_text("@echo off\r\nexit /b 0\r\n", encoding="ascii")
+
+            gog_dir = tmp_root / "gog_se"
+            gog_sub = gog_dir / "SAVAGE"
+            (gog_sub / "SAVEGAME").mkdir(parents=True)
+            (gog_sub / "GAME.EXE").write_bytes(good_game)
+            (gog_sub / "SAVAGE.EXE").write_bytes(good_launch)
+            (gog_sub / "DATA.BIN").write_bytes(b"FRESH_GOG_DATA")
+            (gog_sub / "SAVEGAME" / "OBJLIST").write_bytes(b"INITIAL_GOG_SAVE")
+
+            # Case 1 (Issue #2): stale isolated work copy with mismatched SAVAGE.EXE & GAME.EXE
+            work_dir = tmp_root / "work_stale"
+            work_sub = work_dir / "SAVAGE"
+            (work_sub / "SAVEGAME").mkdir(parents=True)
+            (work_sub / "GAME.EXE").write_bytes(stale_game)
+            (work_sub / "SAVAGE.EXE").write_bytes(stale_launch)
+            (work_sub / "DATA.BIN").write_bytes(b"STALE_DATA")
+            (work_sub / "SAVEGAME" / "OBJLIST").write_bytes(b"PLAYER_SAVE_MUST_SURVIVE")
+
+            proc = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(ps1_path),
+                    "-Game",
+                    "se",
+                    "-Mode",
+                    "zh",
+                    "-GameDir",
+                    str(gog_dir),
+                    "-FontPath",
+                    str(fake_font),
+                    "-DosboxExe",
+                    str(fake_dosbox),
+                    "-WorkDir",
+                    str(work_dir),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+            self.assertIn("[SYNC]", proc.stdout)
+            self.assertEqual((work_sub / "SAVAGE.EXE").read_bytes(), good_launch)
+            self.assertEqual((work_sub / "GAME.EXE").read_bytes(), good_game)
+            self.assertEqual((work_sub / "DATA.BIN").read_bytes(), b"FRESH_GOG_DATA")
+            self.assertEqual((work_sub / "SAVEGAME" / "OBJLIST").read_bytes(), b"PLAYER_SAVE_MUST_SURVIVE")
+            self.assertFalse((work_sub / "SAVAGE").exists())
+
+            # Case 2: pre-existing SAVAGE/SAVEGAME without EXEs must NOT create nested SAVAGE/SAVAGE
+            work_pre = tmp_root / "work_preexisting_save"
+            work_pre_sub = work_pre / "SAVAGE"
+            (work_pre_sub / "SAVEGAME").mkdir(parents=True)
+            (work_pre_sub / "SAVEGAME" / "OBJLIST").write_bytes(b"PRE_SAVE")
+
+            proc2 = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(ps1_path),
+                    "-Game",
+                    "se",
+                    "-Mode",
+                    "zh",
+                    "-GameDir",
+                    str(gog_dir),
+                    "-FontPath",
+                    str(fake_font),
+                    "-DosboxExe",
+                    str(fake_dosbox),
+                    "-WorkDir",
+                    str(work_pre),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc2.returncode, 0, msg=proc2.stdout + proc2.stderr)
+            self.assertEqual((work_pre_sub / "GAME.EXE").read_bytes(), good_game)
+            self.assertEqual((work_pre_sub / "SAVAGE.EXE").read_bytes(), good_launch)
+            self.assertEqual((work_pre_sub / "SAVEGAME" / "OBJLIST").read_bytes(), b"PRE_SAVE")
+            self.assertFalse((work_pre_sub / "SAVAGE").exists())
+
+            # Case 3: SAVAGE.EXE valid, GAME.EXE mismatched, and no valid GOG dir -> must REJECT (code 6) with Path
+            work_half = tmp_root / "work_half_bad"
+            work_half_sub = work_half / "SAVAGE"
+            work_half_sub.mkdir(parents=True)
+            (work_half_sub / "SAVAGE.EXE").write_bytes(good_launch)
+            (work_half_sub / "GAME.EXE").write_bytes(stale_game)
+
+            proc3 = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(ps1_path),
+                    "-Game",
+                    "se",
+                    "-Mode",
+                    "zh",
+                    "-GameDir",
+                    str(tmp_root / "missing_gog"),
+                    "-FontPath",
+                    str(fake_font),
+                    "-DosboxExe",
+                    str(fake_dosbox),
+                    "-WorkDir",
+                    str(work_half),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc3.returncode, 6, msg=proc3.stdout + proc3.stderr)
+            self.assertIn("GAME.EXE", proc3.stdout)
+            self.assertIn("Path    :", proc3.stdout)
+            self.assertIn(str(work_half_sub / "GAME.EXE"), proc3.stdout)
+
+    @unittest.skipUnless(sys.platform != "win32" and shutil.which("bash"), "POSIX bash launcher test runs on Unix")
+    def test_sh_refreshes_stale_work_copy_and_preserves_savegame(self) -> None:
+        good_game = b"SYNTH_GOG_SE_GAME_EXE"
+        good_launch = b"SYNTH_GOG_SE_SAVAGE_EXE"
+        stale_game = b"STALE_OLD_GAME_EXE"
+        stale_launch = b"STALE_OLD_SAVAGE_EXE"
+        good_game_sha = hashlib.sha256(good_game).hexdigest()
+        good_launch_sha = hashlib.sha256(good_launch).hexdigest()
+
+        orig_sh = (wl.ROOT / "scripts" / "play_wou_zhtw.sh").read_text(encoding="utf-8")
+        patched_sh = orig_sh.replace(wl.GAME_META["se"]["game_sha256"], good_game_sha).replace(
+            wl.GAME_META["se"]["launch_sha256"], good_launch_sha
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_root = Path(td)
+            scripts_dir = tmp_root / "scripts"
+            scripts_dir.mkdir(parents=True)
+            sh_path = scripts_dir / "play_wou_zhtw.sh"
+            sh_path.write_text(patched_sh, encoding="utf-8", newline="\n")
+
+            fake_font = tmp_root / "fake.ttf"
+            fake_font.write_bytes(b"TTF")
+            fake_dosbox = tmp_root / "fake_dosbox.sh"
+            fake_dosbox.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8", newline="\n")
+            fake_dosbox.chmod(0o755)
+
+            gog_dir = tmp_root / "gog_se"
+            gog_sub = gog_dir / "SAVAGE"
+            (gog_sub / "SAVEGAME").mkdir(parents=True)
+            (gog_sub / "GAME.EXE").write_bytes(good_game)
+            (gog_sub / "SAVAGE.EXE").write_bytes(good_launch)
+            (gog_sub / "DATA.BIN").write_bytes(b"FRESH_GOG_DATA")
+            (gog_sub / "SAVEGAME" / "OBJLIST").write_bytes(b"INITIAL_GOG_SAVE")
+
+            work_dir = tmp_root / "work_stale"
+            work_sub = work_dir / "SAVAGE"
+            (work_sub / "SAVEGAME").mkdir(parents=True)
+            (work_sub / "GAME.EXE").write_bytes(stale_game)
+            (work_sub / "SAVAGE.EXE").write_bytes(stale_launch)
+            (work_sub / "SAVEGAME" / "OBJLIST").write_bytes(b"PLAYER_SAVE_MUST_SURVIVE")
+
+            proc = subprocess.run(
+                [
+                    "bash",
+                    str(sh_path),
+                    "--game",
+                    "se",
+                    "--mode",
+                    "zh",
+                    "--game-dir",
+                    str(gog_dir),
+                    "--font-path",
+                    str(fake_font),
+                    "--dosbox-exe",
+                    str(fake_dosbox),
+                    "--work-dir",
+                    str(work_dir),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+            self.assertIn("[SYNC]", proc.stdout)
+            self.assertEqual((work_sub / "SAVAGE.EXE").read_bytes(), good_launch)
+            self.assertEqual((work_sub / "GAME.EXE").read_bytes(), good_game)
+            self.assertEqual((work_sub / "DATA.BIN").read_bytes(), b"FRESH_GOG_DATA")
+            self.assertEqual((work_sub / "SAVEGAME" / "OBJLIST").read_bytes(), b"PLAYER_SAVE_MUST_SURVIVE")
+
+            # Half-bad (SAVAGE.EXE ok, GAME.EXE stale) without valid GOG dir must reject with exit 6
+            work_half = tmp_root / "work_half_bad"
+            work_half_sub = work_half / "SAVAGE"
+            work_half_sub.mkdir(parents=True)
+            (work_half_sub / "SAVAGE.EXE").write_bytes(good_launch)
+            (work_half_sub / "GAME.EXE").write_bytes(stale_game)
+
+            proc2 = subprocess.run(
+                [
+                    "bash",
+                    str(sh_path),
+                    "--game",
+                    "se",
+                    "--mode",
+                    "zh",
+                    "--game-dir",
+                    str(tmp_root / "missing_gog"),
+                    "--font-path",
+                    str(fake_font),
+                    "--dosbox-exe",
+                    str(fake_dosbox),
+                    "--work-dir",
+                    str(work_half),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc2.returncode, 6, msg=proc2.stdout + proc2.stderr)
+            self.assertIn("GAME.EXE", proc2.stderr)
+            self.assertIn("Path    :", proc2.stderr)
 
 
 if __name__ == "__main__":
