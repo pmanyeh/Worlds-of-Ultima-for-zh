@@ -463,9 +463,9 @@ fi
 
 if [[ "$NEEDS_INIT" == "1" ]]; then
     if [[ -z "$GAME_DIR" || ! -e "$GAME_DIR" ]]; then
-        echo "[ERROR] 找不到《$GAME_TITLE》的 GOG 原版遊戲資料夾。" >&2
+        echo "[ERROR] 找不到《${GAME_TITLE}》的 GOG 原版遊戲資料夾。" >&2
         echo "請在啟動器點「遊戲設定」指定解壓後的 GOG 資料夾（內含 $SUBDIR/），" >&2
-        echo "或複製 config/local.example.json 為 config/local.json 並設定 $LOCAL_DIR_KEY。" >&2
+        echo "或複製 config/local.example.json 為 config/local.json 並設定 ${LOCAL_DIR_KEY}。" >&2
         exit 2
     fi
 
@@ -543,7 +543,7 @@ verify_work_exe() {
     local actual_sha
     actual_sha="$(sha256_of "$target_exe_path")"
     if [[ "$actual_sha" != "$expected_sha" ]]; then
-        echo "[REJECT] 不支援或已遭修改的 $check_name（SHA-256 不吻合）：" >&2
+        echo "[REJECT] 不支援或已遭修改的 ${check_name}（SHA-256 不吻合）：" >&2
         echo "  Path    : $target_exe_path" >&2
         echo "  Expected: $expected_sha" >&2
         echo "  Actual  : $actual_sha" >&2
