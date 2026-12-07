@@ -1,8 +1,8 @@
 # Worlds of Ultima 繁體中文化專案 — 換機與跨階段交接文件（Handoff）
 
-> **更新日期**：2026-12-04  
-> **版本階段**：`P5 (v1.0.0-beta.1 / 三平台開箱包 v1.0.2，原有 v1.0.1 保留於同頁)` — Windows x64、macOS arm64 與 Linux x86_64 三平台開箱包已上架至 `v1.0.2`，修復社群回報之 Issue #2 與 Issue #3，持續通關潤稿中  
-> **最新程式碼 Commit**：`29fe96f`（含 `74b1056` Issue #2 隔離副本自動同步與雙 EXE 驗核＋Issue #3 macOS Aqua 深色按鈕與滾輪修正、`adc1dad` macOS bash 3.2 變數大括號修正、`29fe96f` 狀態同步）  
+> **更新日期**：2026-12-07  
+> **版本階段**：`P5 (v1.0.0-beta.1 / 三平台開箱包 v1.0.3，原有 v1.0.2／v1.0.1 保留於同頁)` — Windows x64、macOS arm64 與 Linux x86_64 三平台開箱包已上架至 `v1.0.3`，修復社群回報之 Issue #2（含 SE 未建角主選單修正）與 Issue #3，持續通關潤稿中  
+> **最新程式碼 Commit**：`4571110`（含 `06a3c8e`/`d5bfdab` SE 標題主選單未建角 3 列動態收合與步進器上限防呆、`4571110` 狀態同步）  
 > **架構原則（已鎖定 Route A）**：GOG 原版 4 支 DOS 執行檔（`SAVAGE.EXE`、`SE/GAME.EXE`、`MARTIAN.EXE`、`MD/GAME.EXE`）**0 位元組修改**，完全透過已修補之 DOSBox-X 原生語意掛鉤（`runtime/dosboxx/wou_zh_dosbox.cpp`）與 FreeType 高解析度字層合成顯示。
 
 ---
@@ -29,10 +29,12 @@
   - SE／MD 共用 Window 1 滑鼠懸停無殘影修正（`8c22f74`）：抑制延遲刷新英文字元並強化游標邊緣還原。
   - MD 標題主選單高解析繁中覆層（`MDMENU.LZC`，保留原版金色雕花邊框並修正返回選單字幕殘留 `22f441c`）、Intro 6 張金色默片字幕卡、佛洛伊德創角問答 `$P` 動態替換與折行修正、黃銅拉桿直式中文與游標還原。
 
-### C. 三平台開箱即玩包、免安裝 Python 3.12 啟動器、社群回報修復與 CI（`dd161b3`..`29fe96f`）
-- **統一圖形化啟動器與隔離副本保護（`tools/wou_launcher.py`、`scripts/play_wou_zhtw.{ps1,sh}`）**：
+### C. 三平台開箱即玩包、免安裝 Python 3.12 啟動器、社群回報修復與 CI（`dd161b3`..`4571110`）
+- **統一圖形化啟動器、標題選單與隔離副本保護（`tools/wou_launcher.py`、`scripts/play_wou_zhtw.{ps1,sh}`、`runtime/dosboxx/wou_zh_dosbox.cpp`）**：
   - 黑金雙卡首頁（SE／MD 並排）、各作獨立設定頁（`config/user_settings.json` schema v2）、一鍵「備份並重設為乾淨初始存檔」、全套現代化功能與原版密技開關。
-  - **Issue #2 修正（`74b1056`）**：GUI `probe_game_dir()` 與雙平台啟動腳本同步驗證 `GAME.EXE` 與 `SAVAGE.EXE`／`MARTIAN.EXE` 兩支執行檔的 SHA-256；若既有隔離副本 `local/play/{se,md}` 過期或雜湊不符、但使用者設定的 GOG 目錄通過驗證，啟動時將自動以 `Sync-IsolatedWorkCopy`／`sync_isolated_work_copy` 重新同步非存檔檔案並**完整保留 `SAVEGAME`**（同時避開 PowerShell 5.1 `Copy-Item -Recurse` 巢狀複製地雷，並於 `[REJECT]` 印出實際檢查路徑）。
+  - **Issue #2 修正（`74b1056`、`06a3c8e`、`d5bfdab`）**：
+    - GUI `probe_game_dir()` 與雙平台啟動腳本同步驗證 `GAME.EXE` 與 `SAVAGE.EXE`／`MARTIAN.EXE` 兩支執行檔的 SHA-256；若既有隔離副本 `local/play/{se,md}` 過期或雜湊不符、但使用者設定的 GOG 目錄通過驗證，啟動時將自動以 `Sync-IsolatedWorkCopy`／`sync_isolated_work_copy` 重新同步非存檔檔案並**完整保留 `SAVEGAME`**（同時避開 PowerShell 5.1 `Copy-Item -Recurse` 巢狀複製地雷，並於 `[REJECT]` 印出實際檢查路徑）。
+    - SE 標題主選單改依原版 `SAVAGE.EXE` VGA 實際繪製列數動態顯示 3 列或 4 列（未建立新角色時隱藏「繼續冒險」並鎖定 `se_menu_count = 3`），並為 SE／MD 滑鼠點擊步進器新增步數上限（`se_menu_steps_left = 8`），徹底杜絕選項反白無限輪迴。
   - **Issue #3 修正（`74b1056`、`adc1dad`）**：針對 macOS Aqua 主題強制將 `tk.Button` 繪成白底膠囊導致淺金文字難以辨識，導入跨平台 `make_button()`（macOS 採深色 `tk.Label` 搭配 hover／按壓／鍵盤與 `pointinghand` 游標，Windows／Linux 維持扁平 `tk.Button`），並套用 macOS `PingFang TC`／`Menlo` 字型、修正 macOS 小 delta `<MouseWheel>` 捲動（完整保留 Linux HiDPI 與 X11 滾輪）及修正 macOS `/bin/bash 3.2` 全形標點前 `${VAR}` 大括號展開。
 - **macOS Apple Silicon（arm64）移植與 PR #1 合併（`dd161b3`、`a339094`、`508c7a3`）**：
   - `.github/workflows/build-macos.yml`（`macos-15` runner）：編譯 DOSBox-X 內建靜態原生 SDL 2.x + FreeType，`dylibbundler` 封裝相依 `.dylib` 與 ad-hoc 簽章，並支援可選 `release_tag` 上傳至統一 Release 頁。
@@ -48,13 +50,13 @@
     - 已於本機 Ubuntu 26.04 LTS（WSL2 / WSLg）完成 `ldd` 0 缺庫、Tk Xft 粉圓中文渲染與 SE／MD 雙作實機啟動驗證，並經真實 Linux 玩家實機測試回報 OK！
 - **Stale Binary 防呆機制（`9776ed8`）**：
   - `tools/package_release.py` 打包前強制驗證 `dosbox-x` 內含 `WOU_ZH_ENABLED` 與 `WOU_ZH_GAMEPAD` 標記，且檔案 mtime 不得早於 `runtime/dosboxx/wou_zh*` 原始檔，防止跨機拉碼後誤包舊版二進位檔。
-- **目前 GitHub Release 頁已上架資產（[`v1.0.0-beta.1` Release](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1)，共 12 檔：`v1.0.2` 6 檔＋保留 `v1.0.1` 6 檔）**：
-  - **`v1.0.2`（最新推薦，含 Issue #2 與 Issue #3 修復）**：
-    - `Worlds-of-Ultima-zhTW-v1.0.2-win64.zip`（28.3 MB，SHA-256 `3cbaabcd6f09d981093e1948c89e27d78639f6c1e9f037bf0c7595df54dbb5fd`）：最新重編 `dosbox-x.exe`（含 XInput 手把）＋100% PSF 官方簽章 Python 3.12.10/Tk＋粉圓字型＋雙作翻譯包；乾淨 PATH 隔離解壓冒煙通過。
-    - `Worlds-of-Ultima-zhTW-v1.0.2-macos-arm64.zip`（39.2 MB，SHA-256 `8321c53829ee93f39814e49c0bf56cdfa081e1c2941ceb53c8eecb9e3cde400c`，CI Run `#47261518563`）：靜態 SDL2 `dosbox-x`＋免安裝 Python 3.12.16/Tk/Pillow＋深色按鈕修正＋粉圓字型＋雙作翻譯包。
-    - `Worlds-of-Ultima-zhTW-v1.0.2-linux-x64.tar.gz`（48.4 MiB，SHA-256 `e6564e407fcbe2ffe800689d35c895f63cda693c612a3b8918bdfe68f38204c9`，CI Run `#47259999289`）：SDL2 + FreeType `dosbox-x`＋Xft Tk 9.0.4 免安裝 Python 3.12.16/Pillow＋粉圓字型＋雙作翻譯包。
-  - **`v1.0.1`（歷史保留）**：`win64`（`8c5e3a02c5f8...`）、`macos-arm64`（`0d5d2fdd7e36...`）、`linux-x64`（`6e9a331a0080...`）皆完整保留於同一 Release 頁。
-  - `README.md` 與 `docs/RELEASE_NOTES_v1.0.0-beta.1.md` 已附上 8 張實機展示截圖並同步三平台 `v1.0.2` 檔名、更新重點與操作教學。
+- **目前 GitHub Release 頁已上架資產（[`v1.0.0-beta.1` Release](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1)，共 18 檔：`v1.0.3` 6 檔＋保留 `v1.0.2` 6 檔＋保留 `v1.0.1` 6 檔）**：
+  - **`v1.0.3`（最新推薦，含 SE 未建角主選單 3 列動態收合＋步進器防呆、Issue #2／#3 全數修復）**：
+    - `Worlds-of-Ultima-zhTW-v1.0.3-win64.zip`（28.3 MB，SHA-256 `f3b418875a70cef10e38a1b15b72827773b386eac6f740449c71b7a8969c264e`）：最新重編 `dosbox-x.exe`（含 SE 3 列選單修正與 XInput 手把）＋100% PSF 官方簽章 Python 3.12.10/Tk＋粉圓字型＋雙作翻譯包；乾淨 PATH 隔離解壓冒煙通過。
+    - `Worlds-of-Ultima-zhTW-v1.0.3-macos-arm64.zip`（39.2 MB，SHA-256 `d6c9a60091a0aa1f384162b1d6dbb3a19a4381a45fb3fe2577f75c97f4b4fe72`，CI Run `#47794658497`）：靜態 SDL2 `dosbox-x`＋免安裝 Python 3.12.16/Tk/Pillow＋深色按鈕修正＋粉圓字型＋雙作翻譯包。
+    - `Worlds-of-Ultima-zhTW-v1.0.3-linux-x64.tar.gz`（48.4 MiB，SHA-256 `8dca733be419575da0319707636a4374d06c5aafcb8538d9631185672782e7d2`，CI Run `#47794663256`）：SDL2 + FreeType `dosbox-x`＋Xft Tk 9.0.4 免安裝 Python 3.12.16/Pillow＋粉圓字型＋雙作翻譯包。
+  - **`v1.0.2`／`v1.0.1`（歷史保留）**：`v1.0.2`（`win64: 3cbaabcd...`、`macos-arm64: 8321c538...`、`linux-x64: e6564e40...`）與 `v1.0.1`（`win64: 8c5e3a02...`、`macos-arm64: 0d5d2fdd...`、`linux-x64: 6e9a331a...`）皆完整保留於同一 Release 頁。
+  - `README.md` 與 `docs/RELEASE_NOTES_v1.0.0-beta.1.md` 已附上 8 張實機展示截圖並同步三平台 `v1.0.3` 檔名、更新重點與操作教學。
 
 ---
 
@@ -93,11 +95,11 @@ python tools/baseline_audit.py audit-tracked
 
 # 3. 準備 Windows 官方 PSF 簽章免安裝 Python 並打包開箱即玩 ZIP
 python tools/fetch_portable_python.py --platform win64 --output build/portable-python-win64
-python tools/package_release.py --version v1.0.2 --out-of-the-box --platform win64 --python-dir build/portable-python-win64
+python tools/package_release.py --version v1.0.3 --out-of-the-box --platform win64 --python-dir build/portable-python-win64
 
 # 4. 觸發 macOS Apple Silicon / Linux x86_64 CI 建置並上架至統一 Release 頁（僅新增指定版號，不刪舊版）
-gh workflow run build-macos.yml --ref master -f version=v1.0.2 -f release_tag=v1.0.0-beta.1 -f publish_release=true
-gh workflow run build-linux.yml --ref master -f version=v1.0.2 -f release_tag=v1.0.0-beta.1 -f publish_release=true
+gh workflow run build-macos.yml --ref master -f version=v1.0.3 -f release_tag=v1.0.0-beta.1 -f publish_release=true
+gh workflow run build-linux.yml --ref master -f version=v1.0.3 -f release_tag=v1.0.0-beta.1 -f publish_release=true
 
 # 5. 啟動圖形化首頁實測（Windows / WSL2 Linux）
 .\開始遊玩_創世紀外傳繁中版.bat
@@ -107,11 +109,11 @@ gh workflow run build-linux.yml --ref master -f version=v1.0.2 -f release_tag=v1
 
 ## 3. 下一步待驗證與待辦清單（新 Session 接續重點）
 
-1. **追蹤社群 Issue #2／#3 在 `v1.0.2` 的實測回饋，並於 MSI Claw 掌機實機驗證 Windows `v1.0.2`（SHA-256 `3cbaabcd6f09...`）**：
-   - 確認 Issue #2（過期隔離副本自動同步與雙 EXE 驗證）與 Issue #3（macOS 深色按鈕與捲動）回報者更新至 `v1.0.2` 後可結案。
+1. **追蹤社群 Issue #2／#3 在 `v1.0.3` 的實測回饋，並於 MSI Claw 掌機實機驗證 Windows `v1.0.3`（SHA-256 `f3b418875a70...`）**：
+   - 確認 Issue #2（過期隔離副本自動同步、雙 EXE 驗證與 SE 未建角 3 列主選單）與 Issue #3（macOS 深色按鈕與捲動）回報者更新至 `v1.0.3` 後可結案。
    - MSI Claw 切至 **Gamepad Mode** 後按 **Start** 確認「操作說明 → 手把」顯示 `已偵測到 XInput 控制器（隨插即玩）`。
    - 若多虛擬手把環境下仍出現無反應（例如某虛擬手把佔住 XInput slot 0 但無輸入），可強化 `runtime/dosboxx/wou_zh_dosbox.cpp` 中 `WOU_ZH_TickGamepad()` 的 slot 選擇邏輯：每幀掃描 slot 0..3，優先切換至有實際按鍵／搖桿輸入的 slot。
-2. **macOS Apple Silicon 實機驗證最新 `v1.0.2`（SHA-256 `8321c53829ee...`）與 Steam Deck 實機回報**：
+2. **macOS Apple Silicon 實機驗證最新 `v1.0.3`（SHA-256 `d6c9a60091a0...`）與 Steam Deck 實機回報**：
    - 確認未裝 Python / Homebrew 的 Mac 雙擊 `開始遊玩_創世紀外傳繁中版.command` 後，直接透過包內 `python/bin/python3` 開啟深色按鈕修正後的圖形啟動頁與即時字型預覽，且自動偵測 `/Applications/*.app` 與 SDL2 手把運作正常。
    - Linux 桌機與 Ubuntu 26.04 WSL2 已驗證通過；若有 Steam Deck / SteamOS 玩家回報，可追蹤其手把映射與全螢幕表現。
 3. **雙作完整通關測試與翻譯潤稿（邁向 `v1.0.0` 正式版）**：
