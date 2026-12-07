@@ -30,7 +30,7 @@ PLAY_SCRIPT = ROOT / "scripts" / "play_wou_zhtw.ps1"
 PLAY_SCRIPT_SH = ROOT / "scripts" / "play_wou_zhtw.sh"
 README_PATH = ROOT / "README.md"
 
-LAUNCHER_VERSION = "v1.0.2"
+LAUNCHER_VERSION = "v1.0.3"
 ISSUES_URL = "https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/issues"
 
 # Platform-aware UI font families (macOS PingFang TC / Menlo; Windows/Linux JhengHei / Consolas)

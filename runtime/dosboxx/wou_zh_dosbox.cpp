@@ -745,10 +745,12 @@ struct RuntimeState {
     int win2_sb_max_scroll = 0;
     int win2_sb_avail_rows = 12;
     bool se_menu_visible = false;
+    int se_menu_count = 0;
     int se_menu_sel = 0;
     int se_menu_target = -1;
     int se_menu_last_sent_sel = -1;
     int se_menu_step_cooldown = 0;
+    int se_menu_steps_left = 0;
     int se_menu_x0 = 0, se_menu_x1 = 0;
     int se_menu_ry0[4] = {0, 0, 0, 0};
     int se_menu_ry1[4] = {0, 0, 0, 0};
@@ -1192,10 +1194,12 @@ struct RuntimeState {
         launcher_click_btns.clear();
         launcher_click_anywhere_continue = false;
         se_menu_visible = false;
+        se_menu_count = 0;
         se_menu_sel = 0;
         se_menu_target = -1;
         se_menu_last_sent_sel = -1;
         se_menu_step_cooldown = 0;
+        se_menu_steps_left = 0;
         last_vroomm_talkdr_seg = 0;
         last_vroomm_talkdr_gen = 0;
         vroomm_reload_events = 0;
@@ -5543,6 +5547,7 @@ void CompositeAllOverlays32(
 
     if (g_rt.is_launcher) {
         g_rt.se_menu_visible = false;
+        g_rt.se_menu_count = 0;
         /* MD Intro Victorian Golden Intertitle Cards (CREDITS.LZC[0..5], fade-synced with VGA palette) */
         if (g_rt.prof.game_id == "md" && g_rt.md_credit_card >= 0 && g_rt.md_credit_card < 6 &&
             vga_src_8bpp && vga_w >= 320 && vga_h >= 200) {
@@ -5657,10 +5662,15 @@ void CompositeAllOverlays32(
                     else if (brn_cnt[i] >= 35) { brn_rows++; }
                 }
                 if (yel_rows == 1 && brn_rows >= 2 && sel_idx >= 0) {
+                    /* Original SAVAGE.EXE sets menuLast=2 (omits row 3 "Journey Onward") before any
+                     * character exists. Detect whether row 3 is actually drawn on VGA so we never
+                     * display or click a non-existent 4th option (fixes Issue #2 menu highlight loop). */
+                    bool has_row3 = (yel_cnt[3] >= 30 || brn_cnt[3] >= 35);
+                    int menu_count = has_row3 ? 4 : 3;
                     int px0 = int(80 * sx);
                     int py0 = int(113 * sy);
                     int px1 = int(266 * sx);
-                    int py1 = int(186 * sy);
+                    int py1 = int((has_row3 ? 186 : 169) * sy);
                     int pw = px1 - px0;
                     int ph = py1 - py0;
                     /* Rich opaque dark-jungle backdrop so zero English ghosting bleeds through */
@@ -5685,26 +5695,44 @@ void CompositeAllOverlays32(
                     };
                     int mfont_px = std::max(14, 8 * scale_factor); /* 16px@2x, 32px@4x */
                     g_rt.se_menu_visible = true;
+                    g_rt.se_menu_count = menu_count;
                     g_rt.se_menu_sel = sel_idx;
                     g_rt.se_menu_x0 = px0;
                     g_rt.se_menu_x1 = px1;
                     /* Observed-move stepping for mouse-clicked menu target (never overshoots slow redraws,
-                     * yet retries after ~350ms if SAVAGE.EXE FlushKeyboard drops a key). */
+                     * retries after ~350ms if SAVAGE.EXE FlushKeyboard drops a key, and strictly bounded
+                     * by se_menu_count & se_menu_steps_left so it can never loop indefinitely). */
                     if (g_rt.se_menu_target >= 0) {
-                        if (sel_idx == g_rt.se_menu_target) {
+                        if (g_rt.se_menu_target >= menu_count) {
+                            g_rt.se_menu_target = -1;
+                            g_rt.se_menu_last_sent_sel = -1;
+                            g_rt.se_menu_step_cooldown = 0;
+                            g_rt.se_menu_steps_left = 0;
+                        } else if (sel_idx == g_rt.se_menu_target) {
                             BIOS_AddKeyToBuffer(0x1C0D); /* Enter */
                             g_rt.se_menu_target = -1;
                             g_rt.se_menu_last_sent_sel = -1;
                             g_rt.se_menu_step_cooldown = 0;
+                            g_rt.se_menu_steps_left = 0;
                         } else if (g_rt.se_menu_last_sent_sel == sel_idx && g_rt.se_menu_step_cooldown > 0) {
                             g_rt.se_menu_step_cooldown--;
+                        } else if (g_rt.se_menu_steps_left <= 0) {
+                            g_rt.se_menu_target = -1;
+                            g_rt.se_menu_last_sent_sel = -1;
+                            g_rt.se_menu_step_cooldown = 0;
                         } else {
                             BIOS_AddKeyToBuffer((g_rt.se_menu_target > sel_idx) ? 0x5000 /* Down */ : 0x4800 /* Up */);
                             g_rt.se_menu_last_sent_sel = sel_idx;
                             g_rt.se_menu_step_cooldown = 25;
+                            g_rt.se_menu_steps_left--;
                         }
                     }
                     for (int i = 0; i < 4; ++i) {
+                        if (i >= menu_count) {
+                            g_rt.se_menu_ry0[i] = 0;
+                            g_rt.se_menu_ry1[i] = 0;
+                            continue;
+                        }
                         int ry0_m = int(kRowY0[i] * sy);
                         int rh_m = int((kRowY1[i] - kRowY0[i] + 1) * sy);
                         g_rt.se_menu_ry0[i] = ry0_m;
@@ -5799,22 +5827,34 @@ void CompositeAllOverlays32(
                         };
                         int mfont_px = std::max(13, (15 * scale_factor) / 2); /* 15px@2x, 30px@4x */
                         g_rt.se_menu_visible = has_bracket;
+                        g_rt.se_menu_count = has_bracket ? 4 : 0;
                         g_rt.se_menu_sel = eff_sel;
                         g_rt.se_menu_x0 = int(26 * sx);
                         g_rt.se_menu_x1 = int(292 * sx);
                         if (has_bracket && g_rt.se_menu_target >= 0) {
-                            if (eff_sel == g_rt.se_menu_target) {
+                            if (g_rt.se_menu_target >= 4) {
+                                g_rt.se_menu_target = -1;
+                                g_rt.se_menu_last_sent_sel = -1;
+                                g_rt.se_menu_step_cooldown = 0;
+                                g_rt.se_menu_steps_left = 0;
+                            } else if (eff_sel == g_rt.se_menu_target) {
                                 BIOS_AddKeyToBuffer(0x1C0D); /* Enter */
                                 g_rt.se_menu_target = -1;
                                 g_rt.se_menu_last_sent_sel = -1;
                                 g_rt.se_menu_step_cooldown = 0;
+                                g_rt.se_menu_steps_left = 0;
                             } else if (g_rt.se_menu_last_sent_sel == eff_sel && g_rt.se_menu_step_cooldown > 0) {
                                 /* Wait for MARTIAN.EXE full backBuf redraw + VID_waitRetrace before sending next arrow */
                                 g_rt.se_menu_step_cooldown--;
+                            } else if (g_rt.se_menu_steps_left <= 0) {
+                                g_rt.se_menu_target = -1;
+                                g_rt.se_menu_last_sent_sel = -1;
+                                g_rt.se_menu_step_cooldown = 0;
                             } else {
                                 BIOS_AddKeyToBuffer((g_rt.se_menu_target > eff_sel) ? 0x5000 /* Down */ : 0x4800 /* Up */);
                                 g_rt.se_menu_last_sent_sel = eff_sel;
                                 g_rt.se_menu_step_cooldown = 25;
+                                g_rt.se_menu_steps_left--;
                             }
                         }
                         for (int i = 0; i < 4; ++i) {
@@ -10762,56 +10802,6 @@ bool OpenContextMenuAt(int vx, int vy, int sx, int sy, RuntimeState::U7Zone zone
                 if (closed_unlocked) {
                     lbl = "掀開並檢視清單";
                 } else {
-                    auto kids = CollectDirectChildren(obj, false);
-                    lbl = kids.empty() ? "開啟內容清單（空）"
-                                       : ("開啟內容清單 (" + std::to_string(kids.size()) + ")");
-                }
-                cm.items.push_back({lbl, "清單", 2, true, false});
-                if (usable) {
-                    cm.items.push_back({closed_unlocked ? "原版掀蓋攤開" : "關上蓋子 / 使用", "U", 3, false, false});
-                }
-                if (takeable) cm.items.push_back({"拾取整件", "G", 4, false, false});
-                if (movable) cm.items.push_back({"搬移", "M", 5, false, false});
-                if (!closed_unlocked) {
-                    cm.items.push_back({"原版攤開察看", "L", 6, false, false});
-                } else {
-                    cm.items.push_back({"察看", "L", 6, false, false});
-                }
-            } else if (is_cont && locked) {
-                cm.items.push_back({"已上鎖／釘死（試開）", "U", 3, true, false});
-                cm.items.push_back({"察看", "L", 6, false, false});
-                if (takeable) cm.items.push_back({"拾取", "G", 4, false, false});
-                if (movable) cm.items.push_back({"搬移", "M", 5, false, false});
-            } else {
-                bool has_prim = false;
-                if (usable) {
-                    cm.items.push_back({"使用", "U", 3, true, false});
-                    has_prim = true;
-                }
-                if (takeable) {
-                    cm.items.push_back({"拿取", "G", 4, !has_prim, false});
-                    has_prim = true;
-                }
-                if (movable) {
-                    cm.items.push_back({"搬移", "M", 5, false, false});
-                }
-                cm.items.push_back({"察看", "L", 6, !has_prim, false});
-            }
-        }
-        return !cm.items.empty();
-    }
-
-    if (zone == RuntimeState::U7Zone::EquipInvenSlot) {
-        int16_t obj = -1;
-        bool is_eq = false;
-        if (vx >= 248 && vx < 312 && vy >= 32 && vy < 96) {
-            int col = (vx - 248) >> 4;
-            int row = (vy - 32) >> 4;
-            int slot = row * 4 + col;
-            if (slot >= 0 && slot < 16) {
-                obj = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_InvenSlotObj + slot * 2))));
-            }
-        } else {
             int eq = PickEquipSlotAtVirtual(vx, vy);
             if (eq >= 0 && g_rt.prof.ds_Equipment != 0) {
                 obj = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Equipment + eq * 2))));
@@ -14890,11 +14880,13 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
         /* Direct mouse click on SE / MD Title Screen Main Menu overlay */
         if (g_rt.is_launcher && g_rt.se_menu_visible) {
             if (sx >= g_rt.se_menu_x0 && sx < g_rt.se_menu_x1) {
-                for (int i = 0; i < 4; ++i) {
+                int mcnt = std::min(4, g_rt.se_menu_count);
+                for (int i = 0; i < mcnt; ++i) {
                     if (sy >= g_rt.se_menu_ry0[i] && sy < g_rt.se_menu_ry1[i]) {
                         g_rt.se_menu_target = i;
                         g_rt.se_menu_last_sent_sel = -1;
                         g_rt.se_menu_step_cooldown = 0;
+                        g_rt.se_menu_steps_left = 8;
                         return true;
                     }
                 }
@@ -15108,6 +15100,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
         g_rt.se_menu_target = -1;
         g_rt.se_menu_last_sent_sel = -1;
         g_rt.se_menu_step_cooldown = 0;
+        g_rt.se_menu_steps_left = 0;
     }
     if (g_wou_zh_hooks_active && !g_rt.is_launcher && g_rt.esc_menu.IsOpen()) {
         EscMenuOnKeyDown(sdl_sym);

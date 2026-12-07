@@ -13,11 +13,14 @@
 
 | 作業系統 | 下載檔名 | 解壓根目錄啟動入口 |
 |---|---|---|
-| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.2-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
-| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.2-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
-| **Linux (x86_64 / Steam Deck)** | `Worlds-of-Ultima-zhTW-v1.0.2-linux-x64.tar.gz` | `開始遊玩_創世紀外傳繁中版.sh` |
+| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.3-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
+| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.3-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
+| **Linux (x86_64 / Steam Deck)** | `Worlds-of-Ultima-zhTW-v1.0.3-linux-x64.tar.gz` | `開始遊玩_創世紀外傳繁中版.sh` |
 
-> **`v1.0.2` 更新重點**（原有 `v1.0.1` 壓縮包仍保留於頁面下方供比對）：
+> **`v1.0.3` 更新重點**（原有 `v1.0.2`／`v1.0.1` 壓縮包仍保留於頁面下方）：
+> - **SE《洪荒帝國》標題主選單未建角時自動隱藏「繼續冒險」（#2 追加回報，感謝 `@cjyang1973`）**：依原版 `SAVAGE.EXE` 實際繪製列數動態顯示 3 列或 4 列選單，並為 SE／MD 標題選單滑鼠點擊步進器加上步數上限防呆，徹底修正尚未建立角色時點選「繼續冒險」造成選項反白無限輪迴的問題。
+>
+> **`v1.0.2` 更新重點**：
 > - **macOS 啟動器深色按鈕與捲動修正（#3，感謝 `@wesley316-Guybrush` 回報與修正參考）**：改以跨平台深色按鈕避免 macOS Aqua 強制白底導致淺金文字難以辨識，並採用 `PingFang TC`／`Menlo` 字型與修正設定頁滾輪捲動。
 > - **隔離副本自動同步與雙執行檔 SHA-256 驗證（#2，感謝 `@cjyang1973` 回報）**：啟動器與腳本同步驗證 `GAME.EXE` 與 `SAVAGE.EXE`／`MARTIAN.EXE`；若本機隔離副本過期但 GOG 原版目錄已驗證通過，啟動時將自動重新同步並完整保留現有 `SAVEGAME` 存檔，驗證失敗亦會明確印出完整路徑。
 
@@ -74,34 +77,34 @@ FreeType 向量高解析繁中字層完整保留原版像素美術；對話中�
 
 ## 安裝與啟動教學
 
-### Windows 10 / 11 (x64)（`v1.0.2`：內附免安裝 Python + Tk，免裝環境直開圖形啟動頁）
+### Windows 10 / 11 (x64)（`v1.0.3`：內附免安裝 Python + Tk，免裝環境直開圖形啟動頁）
 1. 前往上方 GOG 頁面免費領取並安裝原版遊戲。
-2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.2-win64.zip`**。
+2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.3-win64.zip`**。
 3. 選擇以下任一種方式啟動（皆在獨立隔離副本 `local\play\{se,md}` 執行，**絕不修改 GOG 原版資料夾**）：
    - **方式 A — 圖形化啟動器（推薦，免裝任何軟體）**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.bat`** 即可直接開啟完整圖形化啟動頁與設定介面。
    - **方式 B — 直接啟動單款遊戲（純 PowerShell）**：直接雙擊 `scripts\play_se_zhtw.bat` 或 `scripts\play_md_zhtw.bat`（非預設路徑請複製 `config\local.example.json` 為 `config\local.json` 填入路徑）。
 
-### macOS Apple Silicon (M1–M4, arm64)（`v1.0.2`：內附免安裝 Python + Tk、GOG `.app` 自動偵測、深色按鈕修正）
+### macOS Apple Silicon (M1–M4, arm64)（`v1.0.3`：內附免安裝 Python + Tk、GOG `.app` 自動偵測、深色按鈕修正）
 > 已內建獨立封裝的 arm64 原生 SDL2 `dosbox-x`、所有相依 `.dylib` 與免安裝 Python 3.12 + Tk + Pillow，**無需安裝 Homebrew 或系統 Python**。
 
 1. **安裝 GOG 原版遊戲**：
    - **方法 A（推薦）— GOG macOS 版**：直接安裝 GOG macOS 版至預設 `/Applications`，啟動器會自動偵測 `.app` 內的 `Contents/Resources/game/{SAVAGE,MARTIAN}`，無須任何手動設定。
    - **方法 B**：使用 `brew install innoextract` 解壓 GOG Windows `.exe` 離線安裝檔，或從 Windows 複製已安裝好的 `SAVAGE/`、`MARTIAN/` 資料夾至 `~/GOG Games/` 或 `~/Games/`。
 2. **解壓並解除首次 Gatekeeper 隔離檢疫**：
-   下載解壓 **`Worlds-of-Ultima-zhTW-v1.0.2-macos-arm64.zip`** 後，在終端機進入該資料夾執行一次：
+   下載解壓 **`Worlds-of-Ultima-zhTW-v1.0.3-macos-arm64.zip`** 後，在終端機進入該資料夾執行一次：
    ```bash
    xattr -cr .
    ```
 3. **雙擊啟動**：雙擊根目錄 **`開始遊玩_創世紀外傳繁中版.command`** 即可直接開啟完整圖形化啟動頁與設定介面（若自行 `git clone` 未含內建 Python，會自動找系統 Python/Tk 或退回終端機互動選單＋Finder 資料夾選擇視窗）。
 
-### Linux (x86_64 / Steam Deck)（`v1.0.2`：內附免安裝 Python + Xft Tk，免裝系統字型直開繁中啟動頁）
+### Linux (x86_64 / Steam Deck)（`v1.0.3`：內附免安裝 Python + Xft Tk，免裝系統字型直開繁中啟動頁）
 > 基於 Ubuntu 22.04（glibc 2.35+）建置，已內附 SDL2 + FreeType `dosbox-x`、相依 `.so` 與免安裝 Python 3.12 + Xft Tk + Pillow，**無需預裝 Python、`python3-tk` 或中文字型**。
 
 1. **準備 GOG 原版遊戲資料夾**：以 `innoextract` 解壓 GOG 安裝檔，或透過 Heroic／Windows 複製 `SAVAGE/`、`MARTIAN/` 至 `~/GOG Games/`、`~/Games/` 或 `~/Games/Heroic/`。
 2. **解壓並啟動**：
    ```bash
-   tar -xzf Worlds-of-Ultima-zhTW-v1.0.2-linux-x64.tar.gz
-   cd Worlds-of-Ultima-zhTW-v1.0.2-linux-x64
+   tar -xzf Worlds-of-Ultima-zhTW-v1.0.3-linux-x64.tar.gz
+   cd Worlds-of-Ultima-zhTW-v1.0.3-linux-x64
    ./開始遊玩_創世紀外傳繁中版.sh
    ```
    亦可直接執行 `./scripts/play_se_zhtw.sh` 或 `./scripts/play_md_zhtw.sh`。
