@@ -10802,6 +10802,56 @@ bool OpenContextMenuAt(int vx, int vy, int sx, int sy, RuntimeState::U7Zone zone
                 if (closed_unlocked) {
                     lbl = "掀開並檢視清單";
                 } else {
+                    auto kids = CollectDirectChildren(obj, false);
+                    lbl = kids.empty() ? "開啟內容清單（空）"
+                                       : ("開啟內容清單 (" + std::to_string(kids.size()) + ")");
+                }
+                cm.items.push_back({lbl, "清單", 2, true, false});
+                if (usable) {
+                    cm.items.push_back({closed_unlocked ? "原版掀蓋攤開" : "關上蓋子 / 使用", "U", 3, false, false});
+                }
+                if (takeable) cm.items.push_back({"拾取整件", "G", 4, false, false});
+                if (movable) cm.items.push_back({"搬移", "M", 5, false, false});
+                if (!closed_unlocked) {
+                    cm.items.push_back({"原版攤開察看", "L", 6, false, false});
+                } else {
+                    cm.items.push_back({"察看", "L", 6, false, false});
+                }
+            } else if (is_cont && locked) {
+                cm.items.push_back({"已上鎖／釘死（試開）", "U", 3, true, false});
+                cm.items.push_back({"察看", "L", 6, false, false});
+                if (takeable) cm.items.push_back({"拾取", "G", 4, false, false});
+                if (movable) cm.items.push_back({"搬移", "M", 5, false, false});
+            } else {
+                bool has_prim = false;
+                if (usable) {
+                    cm.items.push_back({"使用", "U", 3, true, false});
+                    has_prim = true;
+                }
+                if (takeable) {
+                    cm.items.push_back({"拿取", "G", 4, !has_prim, false});
+                    has_prim = true;
+                }
+                if (movable) {
+                    cm.items.push_back({"搬移", "M", 5, false, false});
+                }
+                cm.items.push_back({"察看", "L", 6, !has_prim, false});
+            }
+        }
+        return !cm.items.empty();
+    }
+
+    if (zone == RuntimeState::U7Zone::EquipInvenSlot) {
+        int16_t obj = -1;
+        bool is_eq = false;
+        if (vx >= 248 && vx < 312 && vy >= 32 && vy < 96) {
+            int col = (vx - 248) >> 4;
+            int row = (vy - 32) >> 4;
+            int slot = row * 4 + col;
+            if (slot >= 0 && slot < 16) {
+                obj = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_InvenSlotObj + slot * 2))));
+            }
+        } else {
             int eq = PickEquipSlotAtVirtual(vx, vy);
             if (eq >= 0 && g_rt.prof.ds_Equipment != 0) {
                 obj = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Equipment + eq * 2))));
