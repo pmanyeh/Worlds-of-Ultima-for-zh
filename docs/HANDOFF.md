@@ -1,7 +1,8 @@
 # Worlds of Ultima 繁體中文化專案 — 換機與跨階段交接文件（Handoff）
 
 > **更新日期**：2026-12-13  
-> **版本階段**：`P5 (獨立 Release v1.0.4 win64 已封裝待推送上架，macOS/Linux CI 就緒；舊版 v1.0.3／v1.0.2／v1.0.1 保留於 v1.0.0-beta.1)` — 新增 Roland MT-32 支援與 `user_override.conf`、補譯 Roland 初始化訊息、起始頁檢查／一鍵自動就地更新、遊戲視窗內自動隱藏系統游標，持續通關潤稿中  
+> **版本階段**：`P5 (獨立 Release v1.0.4 三平台皆已上架；舊版 v1.0.3／v1.0.2／v1.0.1 保留於 v1.0.0-beta.1)` — 新增 Roland MT-32 支援與 `user_override.conf`、補譯 Roland 初始化訊息、起始頁檢查／一鍵自動就地更新、遊戲視窗內自動隱藏系統游標，持續通關潤稿中  
+> **最新程式碼 Commit**：`07a0601`（`feat(v1.0.4): Roland MT-32 support, user_override.conf, auto-updater, Roland init zh-TW & hide host cursor`）  
 > **架構原則（已鎖定 Route A）**：GOG 原版 4 支 DOS 執行檔（`SAVAGE.EXE`、`SE/GAME.EXE`、`MARTIAN.EXE`、`MD/GAME.EXE`）**0 位元組修改**，完全透過已修補之 DOSBox-X 原生語意掛鉤（`runtime/dosboxx/wou_zh_dosbox.cpp`）與 FreeType 高解析度字層合成顯示。
 
 ---
@@ -53,9 +54,11 @@
     - 已於本機 Ubuntu 26.04 LTS（WSL2 / WSLg）完成 `ldd` 0 缺庫、Tk Xft 粉圓中文渲染與 SE／MD 雙作實機啟動驗證，並經真實 Linux 玩家實機測試回報 OK！
 - **Stale Binary 防呆機制（`9776ed8`）**：
   - `tools/package_release.py` 打包前強制驗證 `dosbox-x` 內含 `WOU_ZH_ENABLED` 與 `WOU_ZH_GAMEPAD` 標記，且檔案 mtime 不得早於 `runtime/dosboxx/wou_zh*` 原始檔，防止跨機拉碼後誤包舊版二進位檔。
-- **目前 GitHub Release 頁與本機封裝資產（[`v1.0.0-beta.1` Release](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1)）**：
-  - **`v1.0.4`（最新封裝，待推送並觸發 macOS／Linux CI 上架）**：
+- **目前 GitHub Release 已上架資產（最新獨立頁 [`v1.0.4` Release](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.4)，共 6 檔；歷史版保留於 [`v1.0.0-beta.1`](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1)）**：
+  - **`v1.0.4`（最新三平台開箱包）**：
     - `Worlds-of-Ultima-zhTW-v1.0.4-win64.zip`（29.1 MB，SHA-256 `222f22d267c50f6566d336866372c72f1167e318a5378a00571afbf23655a0d3`）：含 Roland MT-32 支援＋`user_override.conf`＋自動更新器＋隱藏系統雙游標＋100% PSF 官方簽章 Python 3.12.10/Tk＋粉圓字型＋雙作翻譯包；乾淨 PATH 隔離解壓冒煙通過。
+    - `Worlds-of-Ultima-zhTW-v1.0.4-macos-arm64.zip`（39.3 MB，SHA-256 `58857c1d3724765008bfb55d664e7ea169f8af23a7bbab59f6b10c1648e08fa2`，CI Run `#49122511045`）：靜態 SDL2 + 內建 Munt MT-32 `dosbox-x`＋免安裝 Python 3.12.16/Tk/Pillow＋自動更新器＋粉圓字型＋雙作翻譯包。
+    - `Worlds-of-Ultima-zhTW-v1.0.4-linux-x64.tar.gz`（48.4 MiB，SHA-256 `4c0e0b1d6093cc3bcca6f90df47189755c476f76f09a6334b602ba8092f27064`，CI Run `#49122529699`）：SDL2 + FreeType + 內建 Munt MT-32 `dosbox-x`＋Xft Tk 9.0.4 免安裝 Python 3.12.16/Pillow＋自動更新器＋粉圓字型＋雙作翻譯包。
   - **`v1.0.3`（已上架三平台）**：
     - `Worlds-of-Ultima-zhTW-v1.0.3-win64.zip`（28.3 MB，SHA-256 `f3b418875a70cef10e38a1b15b72827773b386eac6f740449c71b7a8969c264e`）
     - `Worlds-of-Ultima-zhTW-v1.0.3-macos-arm64.zip`（39.2 MB，SHA-256 `d6c9a60091a0aa1f384162b1d6dbb3a19a4381a45fb3fe2577f75c97f4b4fe72`，CI Run `#47794658497`）
@@ -114,8 +117,8 @@ gh workflow run build-linux.yml --ref master -f version=v1.0.4 -f release_tag=v1
 
 ## 3. 下一步待驗證與待辦清單（新 Session 接續重點）
 
-1. **發布 `v1.0.4` 並追蹤實測回饋（Roland MT-32、自動更新器、隱藏雙游標）與 MSI Claw 掌機驗證**：
-   - 推送 commit、上傳 `Worlds-of-Ultima-zhTW-v1.0.4-win64.zip(.sha256)`，並觸發 macOS／Linux CI 建置 `v1.0.4` 上架至 `v1.0.0-beta.1` Release 頁。
+1. **追蹤 `v1.0.4` 社群實測回饋（Roland MT-32、自動更新器、隱藏雙游標）與 MSI Claw 掌機驗證**：
+   - `v1.0.4` 三平台皆已上架獨立 Release 頁，追蹤 Windows／macOS／Linux 玩家使用 MT-32 與未來一鍵自動更新的實測回饋。
    - MSI Claw 切至 **Gamepad Mode** 後按 **Start** 確認「操作說明 → 手把」顯示 `已偵測到 XInput 控制器（隨插即玩）`。
    - 若多虛擬手把環境下仍出現無反應（例如某虛擬手把佔住 XInput slot 0 但無輸入），可強化 `runtime/dosboxx/wou_zh_dosbox.cpp` 中 `WOU_ZH_TickGamepad()` 的 slot 選擇邏輯：每幀掃描 slot 0..3，優先切換至有實際按鍵／搖桿輸入的 slot。
 2. **macOS Apple Silicon 實機驗證 `v1.0.4` 與 Steam Deck 實機回報**：
