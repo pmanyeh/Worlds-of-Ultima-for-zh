@@ -1,5 +1,6 @@
 {
   "schema_version": 2,
+  "auto_check_updates": true,
   "games": {
     "se": {
       "game_dir": "",
@@ -11,6 +12,9 @@
       "fullscreen": false,
       "hud_labels": true,
       "disable_ime_on_start": true,
+      "music_device": "adlib",
+      "mt32_rom_dir": "",
+      "midi_config": "",
       "control_scheme": "u7",
       "u7_drag": true,
       "u7_autowalk": true,
@@ -37,6 +41,9 @@
       "fullscreen": false,
       "hud_labels": true,
       "disable_ime_on_start": true,
+      "music_device": "adlib",
+      "mt32_rom_dir": "",
+      "midi_config": "",
       "control_scheme": "u7",
       "u7_drag": true,
       "u7_autowalk": true,

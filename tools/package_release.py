@@ -52,6 +52,7 @@ COMMON_REQUIRED_FILES = [
     "translations/md/wou_zhtw.woupack",
     "translations/md/input_aliases.json",
     "tools/wou_launcher.py",
+    "tools/wou_updater.py",
     "runtime/dosboxx/wou_zh.h",
     "runtime/dosboxx/wou_zh_core.h",
     "runtime/dosboxx/wou_zh_core.cpp",

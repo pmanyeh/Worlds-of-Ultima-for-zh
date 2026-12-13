@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Package version string (e.g. v1.0.3)"
+        description: "Package version string (e.g. v1.0.4)"
         required: true
-        default: "v1.0.3"
+        default: "v1.0.4"
       release_tag:
         description: "Target GitHub Release tag (defaults to version when omitted)"
         required: false
@@ -66,7 +66,7 @@ jobs:
             tests/test_wou_zh_core.cpp \
             -o build/test_wou_zh_core
           ./build/test_wou_zh_core
-          python3 -m unittest tests.test_wou_launcher tests.test_text_event -v
+          python3 -m unittest tests.test_wou_launcher tests.test_wou_updater tests.test_text_event -v
           python3 tools/baseline_audit.py audit-tracked
           bash -n scripts/play_wou_zhtw.sh
           bash -n scripts/play_se_zhtw.sh
@@ -91,7 +91,6 @@ jobs:
             --disable-sdlnet \
             --disable-slirp \
             --disable-fluidsynth \
-            --disable-mt32 \
             --disable-avcodec \
             --disable-debug
           make -j"$(nproc)"

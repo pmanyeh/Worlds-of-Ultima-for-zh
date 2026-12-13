@@ -9,19 +9,19 @@
 
 本專案採用 **Route A 架構（原版零修改）**：4 支 GOG 原版 DOS 執行檔（`SAVAGE.EXE`、`GAME.EXE`、`MARTIAN.EXE`、`GAME.EXE`）維持 **0 位元組修改**，完整保留原版事件、任務、碰撞、戰鬥、MD VROOMM 覆寫段與存讀檔相容性；所有繁中字層與現代化介面皆於 DOSBox-X 宿主側透過 FreeType 向量字型原生合成（**640×400 2× ～ 1600×1000 5×**）。
 
-> **目前版本（`v1.0.0-beta.1`）**：兩作全部可顯示文本已達 100.0% 覆蓋，並通過語料自動化檢查、C++/Python 單元測試與雙作實機驗證；因從開場到結局的全支線人工潤稿仍在持續進行，目前標示為公開測試版。歡迎至 [GitHub Issues](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/issues) 回報翻譯潤稿或操作建議！
+> **目前版本（`v1.0.4`）**：兩作全部可顯示文本已達 100.0% 覆蓋，並通過語料自動化檢查、C++/Python 單元測試與雙作實機驗證；因從開場到結局的全支線人工潤稿仍在持續進行，歡迎至 [GitHub Issues](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/issues) 回報翻譯潤稿或操作建議！
 
 ---
 
 ## 下載發布版本（Windows、macOS 與 Linux 同頁下載）
 
-請前往統一發布頁面 [**`v1.0.0-beta.1` Release**](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1) 依您的作業系統下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及免安裝獨立 Python 3.12 + Tk，**完全不需另外安裝 Python 或 Homebrew 即可開啟圖形化啟動頁**；Windows 版採用 python.org 官方 PSF 數位簽章二進位檔）：
+請前往最新發布頁面 [**`v1.0.4` Release**](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.4)（完整圖文導覽與舊版歷史包亦見 [`v1.0.0-beta.1`](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1)）依您的作業系統下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主、SIL OFL 1.1 開源「jf open 粉圓 2.1」字型，以及免安裝獨立 Python 3.12 + Tk，**完全不需另外安裝 Python 或 Homebrew 即可開啟圖形化啟動頁**；Windows 版採用 python.org 官方 PSF 數位簽章二進位檔）：
 
 | 平台 | 下載檔名 | 根目錄啟動入口 |
 |---|---|---|
-| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.3-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
-| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.3-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
-| **Linux (x86_64 / Steam Deck)** | `Worlds-of-Ultima-zhTW-v1.0.3-linux-x64.tar.gz` | `開始遊玩_創世紀外傳繁中版.sh` |
+| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.4-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
+| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.4-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
+| **Linux (x86_64 / Steam Deck)** | `Worlds-of-Ultima-zhTW-v1.0.4-linux-x64.tar.gz` | `開始遊玩_創世紀外傳繁中版.sh` |
 
 ---
 
@@ -37,7 +37,7 @@
 ## 快速開始：Windows 10 / 11 (x64)
 
 1. 前往上方 GOG 連結免費領取並安裝《洪荒帝國》與／或《火星之旅》。
-2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.3-win64.zip`**。
+2. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.4-win64.zip`**。
 3. 選擇以下任一種方式啟動（皆自動在隔離資料夾 `local\play\{se,md}` 執行，**絕不修改 GOG 原版資料夾**）：
    - **方式 A — 圖形化啟動器（推薦，已內附免安裝 Python 3.12 + Tk，免任何前置安裝）**：
      直接雙擊解壓縮根目錄的 [開始遊玩_創世紀外傳繁中版.bat](開始遊玩_創世紀外傳繁中版.bat) 即可開啟完整圖形化啟動頁！可為 SE／MD 分別指定 GOG 路徑、即時預覽繁中字型、調整視窗倍率／全螢幕，並逐項開關所有現代化功能與原版密技。
@@ -87,7 +87,7 @@
 
    > 自動偵測順序：`/Applications`（及 `~/Applications`）內的 GOG .app → `~/GOG Games/<遊戲名>`、`~/Games/<遊戲名>` → 直接放在 `~/GOG Games`、`~/Games` 或本啟動包上一層資料夾的 `SAVAGE/`、`MARTIAN/`。都找不到時會請您自行選擇資料夾。
 2. **下載、解壓並解除首次 Gatekeeper 隔離檢疫**：
-   下載並解壓 **`Worlds-of-Ultima-zhTW-v1.0.3-macos-arm64.zip`**；因本開源測試版未購買 Apple 付費公證憑證，請在「終端機（Terminal）」進入解壓後的資料夾執行一次：
+   下載並解壓 **`Worlds-of-Ultima-zhTW-v1.0.4-macos-arm64.zip`**；因本開源測試版未購買 Apple 付費公證憑證，請在「終端機（Terminal）」進入解壓後的資料夾執行一次：
    ```bash
    xattr -cr .
    ```
@@ -132,8 +132,8 @@ bash scripts/play_wou_zhtw.sh --game md --mode en
    - **方法 B**：透過 Heroic Games Launcher 安裝至 `~/Games/Heroic/`，或直接從 Windows 複製已安裝好的 `SAVAGE/`、`MARTIAN/` 資料夾至 `~/GOG Games/` 或 `~/Games/`。
 2. **下載並解壓縮壓縮包**：
    ```bash
-   tar -xzf Worlds-of-Ultima-zhTW-v1.0.3-linux-x64.tar.gz
-   cd Worlds-of-Ultima-zhTW-v1.0.3-linux-x64
+   tar -xzf Worlds-of-Ultima-zhTW-v1.0.4-linux-x64.tar.gz
+   cd Worlds-of-Ultima-zhTW-v1.0.4-linux-x64
    ```
 3. **啟動遊玩**：
    - **方式 A — 圖形化啟動頁（推薦）**：執行 [開始遊玩_創世紀外傳繁中版.sh](開始遊玩_創世紀外傳繁中版.sh)（終端機執行 `./開始遊玩_創世紀外傳繁中版.sh`）。自動以包內 Python + Tk（Xft 粉圓字型）開啟完整啟動頁與設定介面。
@@ -151,7 +151,8 @@ bash scripts/play_wou_zhtw.sh --game md --mode en
 解壓縮後執行根目錄啟動入口（Windows `開始遊玩_創世紀外傳繁中版.bat`／macOS `開始遊玩_創世紀外傳繁中版.command`／Linux `開始遊玩_創世紀外傳繁中版.sh`），即可在單一入口管理《洪荒帝國》與《火星之旅》：
 - **原版安全核驗**：自動驗證 GOG `GAME.EXE` 的 SHA-256 雜湊，絕不修改原版資料夾。
 - **字型即時預覽與倍率調整**：支援 2×（640×400）～ 5×（1600×1000）與全螢幕，並可挑選任意 `.ttf`／`.otf`／`.ttc` 字型即時預覽（MD 另支援開場金色默片字幕卡專用宋體字型）。
-- **所有便利功能與密技獨立開關**：滑鼠模式、浮動選單、懸停屬性提示、戰鬥血條、一鍵治療、手把支援、HUD 中文標籤與一鍵「備份並重設存檔（開新遊戲）」皆可分開調整。
+- **所有便利功能與密技獨立開關**：滑鼠模式、浮動選單、懸停屬性提示、戰鬥血條、一鍵治療、手把支援、HUD 中文標籤、**Roland MT-32 音樂裝置（內建 Munt／外部 MIDI）**、進階 DOSBox-X 自訂設定（`user_override.conf`）與一鍵「備份並重設存檔（開新遊戲）」皆可分開調整。
+- **內建檢查更新與一鍵自動就地更新**：啟動器首頁支援背景靜默檢查與手動「檢查更新」，下載前強制驗證 SHA-256，更新時完整保留 `local/` 存檔與 `config/` 個人設定並自動重啟新版啟動器。
 
 ![雙作圖形化啟動器首頁](docs/images/01_launcher_home.jpg)
 ![各作獨立遊戲設定與字型即時預覽](docs/images/02_launcher_settings.jpg)
@@ -342,7 +343,7 @@ make -j"$(sysctl -n hw.ncpu)"
 
 ## 專案文件索引
 
-- **發布說明**：[v1.0.0-beta.1 雙平台發布說明](docs/RELEASE_NOTES_v1.0.0-beta.1.md) ｜ [macOS 詳細安裝備忘](docs/RELEASE_NOTES_v1.0.0-beta.1-macos.md)
+- **發布說明**：[v1.0.4 更新發布說明](docs/RELEASE_NOTES_v1.0.4.md) ｜ [v1.0.0-beta.1 完整圖文發布說明](docs/RELEASE_NOTES_v1.0.0-beta.1.md) ｜ [macOS 詳細安裝備忘](docs/RELEASE_NOTES_v1.0.0-beta.1-macos.md)
 - **發布與專案管理**：[發行檢查清單](docs/RELEASE_CHECKLIST.md) ｜ [專案進度狀態](docs/STATUS.md) ｜ [總計畫](WORLDS_OF_ULTIMA_ZHTW_MASTER_PLAN.md)
 - **架構與翻譯規範**：[ADR-001 執行期架構決策](docs/decisions/ADR-001-runtime-route.md) ｜ [權威翻譯風格與詞彙表](docs/authority/AUTHORITY_STYLE_GUIDE.md)
 - **授權與第三方清單**：[NOTICE.md](NOTICE.md) ｜ [第三方資產登記表](docs/THIRD_PARTY_REGISTER.md) ｜ [OFL-1.1 授權書](docs/licenses/OFL-1.1-jf-openhuninn.txt)

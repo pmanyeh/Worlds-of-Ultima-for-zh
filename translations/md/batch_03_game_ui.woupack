@@ -543,3 +543,5 @@ ui_h	3:40b8b5cc1d29a984	md_midgamec_m01	\n你將靜止的金屬軀體放進夢�
 ui_h	3:8738c6d7a8e0e63e	md_midgamec_m02	\n你祈願奇謝凱特在這具金屬身軀裡，能比普雷克特什在火星軀體中過得更好。
 ui_h	3:24af9baab3dabd13	md_midgamec_m03	\n奇謝凱特轉向你開口說道。
 ui_h	3:16ec1860077b7df3	md_midgamed_m01	\n腦海中倏然閃過一幕令人懷念的堪薩斯景象。
+ui_h	3:949f220a4c7354d6	md_ui_roland_init	正在初始化 Roland 音源……
+ui_h	3:ab77a8db8e93d039	md_ui_roland_done	完成！

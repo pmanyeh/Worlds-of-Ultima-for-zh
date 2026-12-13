@@ -1393,6 +1393,8 @@ ui_h	3:40b8b5cc1d29a984	md_midgamec_m01	\n你將靜止的金屬軀體放進夢�
 ui_h	3:8738c6d7a8e0e63e	md_midgamec_m02	\n你祈願奇謝凱特在這具金屬身軀裡，能比普雷克特什在火星軀體中過得更好。
 ui_h	3:24af9baab3dabd13	md_midgamec_m03	\n奇謝凱特轉向你開口說道。
 ui_h	3:16ec1860077b7df3	md_midgamed_m01	\n腦海中倏然閃過一幕令人懷念的堪薩斯景象。
+ui_h	3:949f220a4c7354d6	md_ui_roland_init	正在初始化 Roland 音源……
+ui_h	3:ab77a8db8e93d039	md_ui_roland_done	完成！
 dlg_txt	2:b96a9ffcf684ca68	spector_pc003e	「絕無可能，$P。重新接線這種事你得自己動手。」\n他瞪了你一眼，把工具遞給你。\n
 dlg_txt	2:1058b8e8bcc6a9af	spector_pc00a2	\n「我可不傻，也不是隨時能犧牲的砲灰，我才不去。」\n他退後一步，雙臂抱胸，氣惱地用腳點著地。\n
 dlg_txt	2:5c6c5edf18c4edc1	spector_pc0128	「天哪，$P！燃素礦一定是被{kw:偷走(stolen)}了！」\n

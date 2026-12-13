@@ -29,6 +29,9 @@ BACKUP_SAVES=""
 CHEAT_DEBUG_KEYS=""
 CHEAT_GOD_MODE=""
 CHEAT_NOCLIP=""
+MUSIC_DEVICE=""
+MT32_ROM_DIR=""
+MIDI_CONFIG=""
 GAME_DIR=""
 FONT_PATH=""
 DOSBOX_EXE=""
@@ -72,6 +75,9 @@ Options:
   --cheat-debug-keys <0|1>     Enable official Alt+2xx debug keys (default: 0)
   --cheat-god-mode <0|1>       Party god mode (default: 0)
   --cheat-noclip <0|1>         Walk-through-walls mode (default: 0)
+  --music-device <adlib|mt32|midi|none>  Music device (default: adlib)
+  --mt32-rom-dir <path>        Directory with MT-32 / CM-32L ROM files
+  --midi-config <str>          Optional DOSBox-X midiconfig for external MIDI
   --game-dir <path>            GOG game folder (containing SAVAGE/ or MARTIAN/)
   --font-path <path>           TTF/OTF/TTC Chinese font path
   --title-font-path <path>     Optional serif font for MD intro intertitle cards
@@ -106,6 +112,9 @@ while [[ $# -gt 0 ]]; do
         --cheat-debug-keys)     CHEAT_DEBUG_KEYS="$(to_bool01 "$2" 0)"; shift 2 ;;
         --cheat-god-mode)       CHEAT_GOD_MODE="$(to_bool01 "$2" 0)"; shift 2 ;;
         --cheat-noclip)         CHEAT_NOCLIP="$(to_bool01 "$2" 0)"; shift 2 ;;
+        --music-device)         MUSIC_DEVICE="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"; shift 2 ;;
+        --mt32-rom-dir)         MT32_ROM_DIR="$2"; shift 2 ;;
+        --midi-config)          MIDI_CONFIG="$2"; shift 2 ;;
         --game-dir)             GAME_DIR="$2"; shift 2 ;;
         --font-path)            FONT_PATH="$2"; shift 2 ;;
         --dosbox-exe)           DOSBOX_EXE="$2"; shift 2 ;;
@@ -128,6 +137,7 @@ fi
 # Known GOG EXE SHA-256 allowlist (Route A: 0 bytes modified)
 if [[ "$GAME" == "se" ]]; then
     SUBDIR="SAVAGE"
+    CONFIG_FILE="CONFIG.SE"
     GAME_EXE="GAME.EXE"
     GAME_SHA256="19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122"
     LAUNCH_EXE="SAVAGE.EXE"
@@ -137,6 +147,7 @@ if [[ "$GAME" == "se" ]]; then
     DEFAULT_GOG_NAME="The Savage Empire"
 else
     SUBDIR="MARTIAN"
+    CONFIG_FILE="CONFIG.MD"
     GAME_EXE="GAME.EXE"
     GAME_SHA256="c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3"
     LAUNCH_EXE="MARTIAN.EXE"
@@ -168,11 +179,15 @@ CFG_BACKUP_SAVES=""
 CFG_CHEAT_DEBUG_KEYS=""
 CFG_CHEAT_GOD_MODE=""
 CFG_CHEAT_NOCLIP=""
+CFG_MUSIC_DEVICE=""
+CFG_MT32_ROM_DIR=""
+CFG_MIDI_CONFIG=""
 CFG_GAME_DIR=""
 CFG_FONT_PATH=""
 CFG_TITLE_FONT_PATH=""
 LOCAL_GOG_DIR=""
 LOCAL_FONT_PATH=""
+LOCAL_MT32_ROM_DIR=""
 
 CFG_PY=""
 if [[ -x "$ROOT/python/bin/python3" ]]; then
@@ -235,11 +250,15 @@ out = {
     "CFG_CHEAT_DEBUG_KEYS": b01("cheat_debug_keys"),
     "CFG_CHEAT_GOD_MODE": b01("cheat_god_mode"),
     "CFG_CHEAT_NOCLIP": b01("cheat_noclip"),
+    "CFG_MUSIC_DEVICE": s("music_device").lower(),
+    "CFG_MT32_ROM_DIR": s("mt32_rom_dir"),
+    "CFG_MIDI_CONFIG": s("midi_config"),
     "CFG_GAME_DIR": s("game_dir"),
     "CFG_FONT_PATH": s("font_path"),
     "CFG_TITLE_FONT_PATH": s("title_font_path"),
     "LOCAL_GOG_DIR": str(local_cfg.get(lkey, "") or ""),
     "LOCAL_FONT_PATH": str(local_cfg.get("font_path", "") or ""),
+    "LOCAL_MT32_ROM_DIR": str(local_cfg.get("mt32_rom_dir", "") or ""),
 }
 for k, v in out.items():
     print(f"{k}={shlex.quote(v)}")
@@ -271,6 +290,16 @@ BACKUP_SAVES="${BACKUP_SAVES:-${CFG_BACKUP_SAVES:-0}}"
 CHEAT_DEBUG_KEYS="${CHEAT_DEBUG_KEYS:-${CFG_CHEAT_DEBUG_KEYS:-0}}"
 CHEAT_GOD_MODE="${CHEAT_GOD_MODE:-${CFG_CHEAT_GOD_MODE:-0}}"
 CHEAT_NOCLIP="${CHEAT_NOCLIP:-${CFG_CHEAT_NOCLIP:-0}}"
+MUSIC_DEVICE="${MUSIC_DEVICE:-${CFG_MUSIC_DEVICE:-adlib}}"
+case "$MUSIC_DEVICE" in
+    adlib|mt32|midi|none) ;;
+    *) MUSIC_DEVICE="adlib" ;;
+esac
+MT32_ROM_DIR="${MT32_ROM_DIR:-${CFG_MT32_ROM_DIR:-$LOCAL_MT32_ROM_DIR}}"
+if [[ -z "$MT32_ROM_DIR" && -d "$ROOT/local/mt32-roms" ]]; then
+    MT32_ROM_DIR="$ROOT/local/mt32-roms"
+fi
+MIDI_CONFIG="${MIDI_CONFIG:-$CFG_MIDI_CONFIG}"
 GAME_DIR="${GAME_DIR:-${CFG_GAME_DIR:-$LOCAL_GOG_DIR}}"
 FONT_PATH="${FONT_PATH:-${CFG_FONT_PATH:-$LOCAL_FONT_PATH}}"
 TITLE_FONT_PATH="${TITLE_FONT_PATH:-$CFG_TITLE_FONT_PATH}"
@@ -597,11 +626,60 @@ FS_STR="false"; [[ "$FULLSCREEN" == "1" ]] && FS_STR="true"
 IME_STR="true"; [[ "$DISABLE_IME" == "1" ]] && IME_STR="false"
 
 CONF_PATH="$WORK_DIR/play_${GAME}_${MODE}_${SCALE}.conf"
+OVERRIDE_CONF="$WORK_DIR/user_override.conf"
+HAS_CUSTOM_MIDI_OVERRIDE="0"
+if [[ -f "$OVERRIDE_CONF" ]]; then
+    if grep -Eiq '^[[:space:]]*mididevice[[:space:]]*=[[:space:]]*[^[:space:]]+' "$OVERRIDE_CONF" && \
+       ! grep -Eiq '^[[:space:]]*mididevice[[:space:]]*=[[:space:]]*none[[:space:]]*$' "$OVERRIDE_CONF"; then
+        HAS_CUSTOM_MIDI_OVERRIDE="1"
+    fi
+fi
+
+# Sync isolated CONFIG.SE / CONFIG.MD music driver (never touches GOG original dir).
+# Note: MD's MARTIAN.EXE invokes GAME.EXE with zero CLI args, so CONFIG.MD is required
+# for both title menu and main game to use Roland MT-32 / AdLib consistently.
+WORK_GAME_CFG="$(find_file_ci "$WORK_SUB" "$CONFIG_FILE" || true)"
+[[ -z "$WORK_GAME_CFG" ]] && WORK_GAME_CFG="$WORK_SUB/$CONFIG_FILE"
+if [[ "$MUSIC_DEVICE" == "mt32" || "$MUSIC_DEVICE" == "midi" ]]; then
+    printf 'v m r330 \r\n' >"$WORK_GAME_CFG"
+elif [[ "$MUSIC_DEVICE" == "none" ]]; then
+    printf 'v m n \r\n' >"$WORK_GAME_CFG"
+elif [[ "$HAS_CUSTOM_MIDI_OVERRIDE" != "1" ]]; then
+    printf 'v m a388 \r\n' >"$WORK_GAME_CFG"
+fi
+
+MIDI_SECTION="[midi]
+mpu401=intelligent"
+if [[ "$MUSIC_DEVICE" == "mt32" ]]; then
+    MIDI_SECTION="${MIDI_SECTION}
+mididevice=mt32"
+    if [[ -n "$MT32_ROM_DIR" ]]; then
+        MIDI_SECTION="${MIDI_SECTION}
+mt32.romdir=${MT32_ROM_DIR}"
+    fi
+    MIDI_SECTION="${MIDI_SECTION}
+mt32.thread=true"
+elif [[ "$MUSIC_DEVICE" == "midi" ]]; then
+    MIDI_SECTION="${MIDI_SECTION}
+mididevice=default"
+    if [[ -n "$MIDI_CONFIG" ]]; then
+        MIDI_SECTION="${MIDI_SECTION}
+midiconfig=${MIDI_CONFIG}"
+    fi
+else
+    MIDI_SECTION="${MIDI_SECTION}
+mididevice=default"
+fi
+
 LOG_DIR="$ROOT/local/logs"
 mkdir -p "$LOG_DIR"
 WOU_LOG_PATH="$LOG_DIR/wou_zh_${GAME}.log"
 
 cat >"$CONF_PATH" <<EOF
+# Auto-generated on each launch by play_wou_zhtw.sh -- DO NOT EDIT THIS FILE DIRECTLY.
+# To add persistent custom DOSBox-X settings (e.g. [midi], [mixer], [sblaster]), create:
+#   user_override.conf  (in this same folder)
+
 [sdl]
 output=$OUT_BACKEND
 fullscreen=$FS_STR
@@ -614,6 +692,9 @@ machine=svga_s3
 memsize=16
 ime=$IME_STR
 
+[dos]
+int33 hide host cursor when polling=true
+
 [render]
 aspect=false
 scaler=$SCALER
@@ -624,6 +705,8 @@ cycles=6000
 
 [mixer]
 nosound=false
+
+$MIDI_SECTION
 
 [autoexec]
 mount c "$WORK_DIR"
@@ -659,9 +742,15 @@ fi
 export WOU_ZH_LOG="$WOU_LOG_PATH"
 export WOU_ZH_WORK_DIR="$WORK_DIR"
 
-echo "[LAUNCH] $GAME_TITLE | Mode=$MODE | Scale=$SCALE (${FINAL_W}x${FINAL_H}, $OUT_BACKEND) | Fullscreen=$FS_STR | Control=$CONTROL_SCHEME"
+echo "[LAUNCH] $GAME_TITLE | Mode=$MODE | Scale=$SCALE (${FINAL_W}x${FINAL_H}, $OUT_BACKEND) | Fullscreen=$FS_STR | Control=$CONTROL_SCHEME | Music=$MUSIC_DEVICE"
 echo "[LAUNCH] WorkDir: $WORK_DIR | Exec: $EXE_NAME"
 echo "[LAUNCH] DOSBox-X: $DOSBOX_EXE"
+
+DOSBOX_ARGS=(-conf "$CONF_PATH")
+if [[ -f "$OVERRIDE_CONF" ]]; then
+    echo "[LAUNCH] User override: $OVERRIDE_CONF"
+    DOSBOX_ARGS+=(-conf "$OVERRIDE_CONF")
+fi
 
 DOSBOX_LIBS_DIR="$(dirname "$DOSBOX_EXE")/libs"
 if [[ -d "$DOSBOX_LIBS_DIR" ]]; then
@@ -676,7 +765,7 @@ if [[ -d "$DOSBOX_LIBS_DIR" ]]; then
 fi
 
 set +e
-"$DOSBOX_EXE" -conf "$CONF_PATH" -exit
+"$DOSBOX_EXE" "${DOSBOX_ARGS[@]}" -exit
 RC=$?
 set -e
 

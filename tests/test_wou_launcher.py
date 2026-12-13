@@ -104,6 +104,9 @@ class TestWouLauncherSettings(unittest.TestCase):
         cfg["gamepad_enabled"] = False
         cfg["direct_game"] = True
         cfg["backup_saves"] = True
+        cfg["music_device"] = "mt32"
+        cfg["mt32_rom_dir"] = "C:/MT32 ROMs"
+        cfg["midi_config"] = "1 delaysysex"
         cfg["cheat_debug_keys"] = True
         cfg["cheat_god_mode"] = True
         cfg["cheat_noclip"] = False
@@ -126,6 +129,9 @@ class TestWouLauncherSettings(unittest.TestCase):
         self.assertIn("-CheatNoClip:0", joined)
         self.assertIn("-DirectGame", joined)
         self.assertIn("-BackupSaves", joined)
+        self.assertIn("-MusicDevice mt32", joined)
+        self.assertIn("-Mt32RomDir C:/MT32 ROMs", joined)
+        self.assertIn("-MidiConfig 1 delaysysex", joined)
         self.assertIn("-TitleFontPath C:/Fonts/NotoSerifTC-VF.ttf", joined)
 
         # macOS / POSIX launch command parity
@@ -149,6 +155,9 @@ class TestWouLauncherSettings(unittest.TestCase):
         self.assertIn("--cheat-noclip 0", mac_joined)
         self.assertIn("--direct-game", mac_joined)
         self.assertIn("--backup-saves", mac_joined)
+        self.assertIn("--music-device mt32", mac_joined)
+        self.assertIn("--mt32-rom-dir C:/MT32 ROMs", mac_joined)
+        self.assertIn("--midi-config 1 delaysysex", mac_joined)
         self.assertIn("--title-font-path C:/Fonts/NotoSerifTC-VF.ttf", mac_joined)
 
     def test_backup_and_reset_savegame(self) -> None:
@@ -537,6 +546,167 @@ class TestWouLauncherSettings(unittest.TestCase):
             self.assertEqual(proc2.returncode, 6, msg=proc2.stdout + proc2.stderr)
             self.assertIn("GAME.EXE", proc2.stderr)
             self.assertIn("Path    :", proc2.stderr)
+
+    def test_probe_mt32_rom_dir_and_override_conf(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ok, msg = wl.probe_mt32_rom_dir("")
+            self.assertFalse(ok)
+            self.assertIn("尚未指定", msg)
+
+            rom_dir = root / "MT32 ROM"
+            rom_dir.mkdir()
+            (rom_dir / "mt32_control.rom").write_bytes(b"CTRL")
+            ok, _ = wl.probe_mt32_rom_dir(str(rom_dir))
+            self.assertFalse(ok)
+
+            (rom_dir / "MT32_PCM.ROM").write_bytes(b"PCM")
+            ok, msg = wl.probe_mt32_rom_dir(str(rom_dir))
+            self.assertTrue(ok)
+            self.assertIn("MT-32", msg)
+
+            (rom_dir / "CM32L_CONTROL.ROM").write_bytes(b"CCTRL")
+            (rom_dir / "cm32l_pcm.rom").write_bytes(b"CPCM")
+            ok, msg = wl.probe_mt32_rom_dir(str(rom_dir))
+            self.assertTrue(ok)
+            self.assertIn("CM-32L", msg)
+
+            # ensure_user_override_conf creates template once and never overwrites user edits
+            wdir = root / "play_se"
+            conf = wl.ensure_user_override_conf("se", work_root=wdir)
+            self.assertTrue(conf.is_file())
+            self.assertIn("user_override.conf", conf.name)
+            conf.write_text("[midi]\nmididevice=mt32\n", encoding="utf-8")
+            conf2 = wl.ensure_user_override_conf("se", work_root=wdir)
+            self.assertEqual(conf2.read_text(encoding="utf-8"), "[midi]\nmididevice=mt32\n")
+
+            # Summary badge reflects MT-32 selection
+            cfg = dict(wl.DEFAULT_GAME_SETTINGS)
+            self.assertNotIn("MT-32", wl.summarize_game_cfg(cfg))
+            cfg["music_device"] = "mt32"
+            self.assertIn("MT-32", wl.summarize_game_cfg(cfg))
+
+    @unittest.skipUnless(sys.platform == "win32", "PowerShell MT-32 launcher test runs on Windows")
+    def test_ps1_mt32_config_and_user_override_conf(self) -> None:
+        good_game = b"SYNTH_GOG_SE_GAME_EXE_MT32"
+        good_launch = b"SYNTH_GOG_SE_SAVAGE_EXE_MT32"
+        good_game_sha = hashlib.sha256(good_game).hexdigest()
+        good_launch_sha = hashlib.sha256(good_launch).hexdigest()
+
+        orig_ps1 = (wl.ROOT / "scripts" / "play_wou_zhtw.ps1").read_text(encoding="utf-8")
+        patched_ps1 = orig_ps1.replace(wl.GAME_META["se"]["game_sha256"], good_game_sha).replace(
+            wl.GAME_META["se"]["launch_sha256"], good_launch_sha
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_root = Path(td)
+            scripts_dir = tmp_root / "scripts"
+            scripts_dir.mkdir(parents=True)
+            ps1_path = scripts_dir / "play_wou_zhtw.ps1"
+            ps1_path.write_text(patched_ps1, encoding="utf-8")
+
+            fake_font = tmp_root / "fake.ttf"
+            fake_font.write_bytes(b"TTF")
+            args_log = tmp_root / "dosbox_args.txt"
+            fake_dosbox = tmp_root / "fake_dosbox.cmd"
+            fake_dosbox.write_text(f"@echo off\r\necho %* > \"{args_log}\"\r\nexit /b 0\r\n", encoding="ascii")
+
+            gog_dir = tmp_root / "gog_se"
+            gog_sub = gog_dir / "SAVAGE"
+            (gog_sub / "SAVEGAME").mkdir(parents=True)
+            (gog_sub / "GAME.EXE").write_bytes(good_game)
+            (gog_sub / "SAVAGE.EXE").write_bytes(good_launch)
+            (gog_sub / "CONFIG.SE").write_bytes(b"v m a388 \r\n")
+
+            rom_dir = tmp_root / "My MT32 ROMs"
+            rom_dir.mkdir()
+            (rom_dir / "MT32_CONTROL.ROM").write_bytes(b"CTRL")
+            (rom_dir / "MT32_PCM.ROM").write_bytes(b"PCM")
+
+            work_dir = tmp_root / "work_se"
+            work_dir.mkdir(parents=True)
+            override_conf = work_dir / "user_override.conf"
+            override_conf.write_text("[mixer]\nrate=48000\n", encoding="utf-8")
+
+            proc = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(ps1_path),
+                    "-Game",
+                    "se",
+                    "-Mode",
+                    "zh",
+                    "-MusicDevice",
+                    "mt32",
+                    "-Mt32RomDir",
+                    str(rom_dir),
+                    "-GameDir",
+                    str(gog_dir),
+                    "-FontPath",
+                    str(fake_font),
+                    "-DosboxExe",
+                    str(fake_dosbox),
+                    "-WorkDir",
+                    str(work_dir),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+
+            conf_bytes = (work_dir / "play_se_zh_4x.conf").read_bytes()
+            self.assertFalse(conf_bytes.startswith(b"\xef\xbb\xbf"), "Generated .conf must not have UTF-8 BOM")
+            conf_text = conf_bytes.decode("utf-8")
+            self.assertIn("mpu401=intelligent", conf_text)
+            self.assertIn("int33 hide host cursor when polling=true", conf_text)
+            self.assertIn("mididevice=mt32", conf_text)
+            self.assertIn(f"mt32.romdir={rom_dir}", conf_text)
+            self.assertIn("mt32.thread=true", conf_text)
+            self.assertIn("user_override.conf", conf_text)
+
+            # Isolated CONFIG.SE switched to Roland; GOG original untouched!
+            self.assertEqual((work_dir / "SAVAGE" / "CONFIG.SE").read_bytes(), b"v m r330 \r\n")
+            self.assertEqual((gog_sub / "CONFIG.SE").read_bytes(), b"v m a388 \r\n")
+
+            # Both base .conf and user_override.conf passed to DOSBox-X, and override preserved
+            logged = args_log.read_text(encoding="utf-8")
+            self.assertIn("play_se_zh_4x.conf", logged)
+            self.assertIn("user_override.conf", logged)
+            self.assertEqual(override_conf.read_text(encoding="utf-8"), "[mixer]\nrate=48000\n")
+
+            # Switching back to AdLib restores isolated CONFIG.SE to AdLib
+            proc2 = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(ps1_path),
+                    "-Game",
+                    "se",
+                    "-Mode",
+                    "zh",
+                    "-MusicDevice",
+                    "adlib",
+                    "-GameDir",
+                    str(gog_dir),
+                    "-FontPath",
+                    str(fake_font),
+                    "-DosboxExe",
+                    str(fake_dosbox),
+                    "-WorkDir",
+                    str(work_dir),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc2.returncode, 0, msg=proc2.stdout + proc2.stderr)
+            self.assertEqual((work_dir / "SAVAGE" / "CONFIG.SE").read_bytes(), b"v m a388 \r\n")
 
 
 if __name__ == "__main__":

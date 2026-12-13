@@ -3,12 +3,22 @@
   "builder_version": "wou-p3-1.0.0",
   "glossary_revision": "2026-11-21-p3-authority-v1",
   "games": {
+    "se": {
+      "profile_id": "se-gog-game-1.6",
+      "expected_game_exe_sha256": "19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122",
+      "active_pack": "se/wou_zhtw.woupack",
+      "active_pack_sha256": "3c04ea1f2d20efb5a6d4033eea208c7ae39d2aa0cb18a32947274ec8e90e02cc",
+      "active_pack_entries": 3731,
+      "input_aliases": "se/input_aliases.json",
+      "input_aliases_sha256": "e2c8b05fa1acb0618a651f15793e2b6183db08372b9436fe8f7dbe8aa6b5f77c",
+      "input_alias_count": 184
+    },
     "md": {
       "profile_id": "md-gog-game",
       "expected_game_exe_sha256": "c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3",
       "active_pack": "md/wou_zhtw.woupack",
-      "active_pack_sha256": "90a5fb0d4560d3c018fd7f8430723acfebeb5d6590f68c0d1379bb95deb3526d",
-      "active_pack_entries": 5876,
+      "active_pack_sha256": "204c564762dffef034dd07a3b9529a498101d851c62910698dd15ec5257b9bae",
+      "active_pack_entries": 5878,
       "input_aliases": "md/input_aliases.json",
       "input_aliases_sha256": "5df18bf1a32db155aa8d736c33e3d5edcd7a46edb0db20adc5df39c38b6d9209",
       "input_alias_count": 188
